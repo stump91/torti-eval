@@ -1035,4 +1035,115 @@
 
         const loadBtn = document.createElement('button');
         loadBtn.type = 'button';
-        loadBtn
+        loadBtn.className = 'btn-load';
+        loadBtn.textContent = '불러오기';
+        loadBtn.addEventListener('click', () => applyRecordToEditor(rec));
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-del';
+        delBtn.textContent = '삭제';
+        delBtn.addEventListener('click', () => {
+          const next = loadRecords().filter((item) => item.id !== rec.id);
+          saveRecords(next);
+        });
+
+        actions.appendChild(loadBtn);
+        actions.appendChild(delBtn);
+
+        card.appendChild(top);
+        card.appendChild(summary);
+        card.appendChild(actions);
+        box.appendChild(card);
+      });
+    }
+
+    function saveCurrentRecord() {
+      const subjectCode = document.getElementById('subjectCode').value.trim() || '이름 없음';
+      const evalMonth = document.getElementById('evalMonth').value || '';
+      const distCm = getInputDistanceCm();
+      const list = loadRecords();
+      const newRec = {
+        id: Date.now(),
+        subject_code: subjectCode,
+        eval_month: evalMonth,
+        distance_cm: distCm,
+        px_per_cm: getPxPerCm(),
+        threshold_cm: getThresholdCm(),
+        shoulder: { ...state.shoulder },
+        ear: { ...state.ear },
+        pains: state.pains.map((p) => ({ x: p.x, y: p.y }))
+      };
+      list.push(newRec);
+      saveRecords(list);
+      document.getElementById('compareSelectA').value = String(newRec.id);
+      if (list.length > 1) {
+        document.getElementById('compareSelectB').value = String(list[list.length - 2].id);
+        renderComparison();
+      }
+    }
+
+    function exportRecordsJson() {
+      const blob = new Blob([JSON.stringify(loadRecords(), null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download = 'torti-eval-backup.json';
+      link.href = url;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function triggerImportJson() {
+      document.getElementById('importJsonInput').click();
+    }
+
+    document.getElementById('saveRecordBtn').addEventListener('click', saveCurrentRecord);
+    document.getElementById('saveRecordHeaderBtn').addEventListener('click', saveCurrentRecord);
+    document.getElementById('exportJsonBtn').addEventListener('click', exportRecordsJson);
+    document.getElementById('exportJsonHeaderBtn').addEventListener('click', exportRecordsJson);
+    document.getElementById('importJsonBtn').addEventListener('click', triggerImportJson);
+    document.getElementById('importJsonHeaderBtn').addEventListener('click', triggerImportJson);
+    document.getElementById('compareBtn').addEventListener('click', renderComparison);
+
+    document.getElementById('exportImgBtn').addEventListener('click', () => {
+      const link = document.createElement('a');
+      const subjectCode = document.getElementById('subjectCode').value.trim() || '이름 없음';
+      link.download = `torti-eval_${subjectCode}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    });
+
+    document.getElementById('importJsonInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (Array.isArray(parsed)) {
+            saveRecords(parsed);
+            renderComparison();
+          }
+        } catch {
+          alert('JSON 파일 형식이 올바르지 않습니다.');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    renderRecords();
+    render();
+    loadDefaultBackgrounds();
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', async () => {
+        try {
+          await navigator.serviceWorker.register('./sw.js', { scope: './' });
+        } catch {
+          await navigator.serviceWorker.register('./sw.js.js', { scope: './' }).catch(() => {});
+        }
+      });
+    }
+  </script>
+</body>
+</html>
