@@ -84,6 +84,13 @@
     .mode-bar { display: flex; flex-wrap: wrap; gap: 6px; }
     .mode-bar button { width: auto; padding: 6px 10px; font-size: 12px; }
     .mode-bar button.active { background: var(--text); color: #fff; border-color: var(--text); }
+    .mode-bar button:disabled {
+      background: #f1f5f9;
+      color: #94a3b8;
+      border-color: var(--line);
+      cursor: not-allowed;
+      font-weight: 500;
+    }
     .records { max-height: 220px; overflow: auto; border-top: 1px solid var(--line); margin-top: 10px; }
     .rec-item {
       display: flex;
@@ -133,7 +140,7 @@
       <h2>측정 결과</h2>
       <div class="hint">
         어깨 기준 X: <strong id="shoulderXText">-</strong> ·
-        귀 기준 X: <strong id="earXText">-</strong><br />
+        귀 기준 X (고정): <strong id="earXText">419</strong><br />
         수평 거리: <strong id="distCmText">0.0 cm</strong><br />
         배경 상태: <strong id="bgStatusText">기본 도면 확인 중...</strong>
       </div>
@@ -153,14 +160,14 @@
     <section class="card canvas-box">
       <div class="mode-bar">
         <button class="active" data-mode="shoulder" type="button">1. 어깨 중심 찍기</button>
-        <button data-mode="ear" type="button">2. 귀구멍 연골 찍기</button>
+        <button data-mode="ear" type="button" disabled title="귀구멍 연골 위치는 고정되어 있습니다.">2. 귀구멍 연골 찍기 (고정)</button>
         <button data-mode="pain" type="button">3. 통증 표시(⚡)</button>
         <button id="resetBgBtn" type="button">기본 도면 복귀</button>
         <button class="warn" id="clearMarksBtn" type="button">마커 초기화</button>
       </div>
       <canvas id="neckCanvas" width="900" height="620"></canvas>
       <div class="hint">
-        어깨관절 중심부에서 귀구멍 앞쪽 연골까지의 수평 거리가 2.5cm를 넘어서면 거북목 경향으로 표시합니다.
+        귀구멍 앞쪽 연골 위치(X: 419)는 고정되어 있습니다. <strong>1. 어깨 중심 찍기</strong> 상태에서 어깨관절 중심부를 클릭하면 수평 거리(cm)가 자동으로 계산되어 표시됩니다.
         모든 기록은 현재 기기의 브라우저 저장소(localStorage, 키: torti_eval_records_v1)에만 보관됩니다.
       </div>
     </section>
@@ -171,13 +178,16 @@
     const STORAGE_KEY = 'torti_eval_records_v1';
     const REF_IMAGE_NAME = 'fhp_ref.jpg';
 
+    // 귀구멍 연골 기준 좌표 고정
+    const FIXED_EAR = { x: 419, y: 220 };
+
     const canvas = document.getElementById('neckCanvas');
     const ctx = canvas.getContext('2d');
 
     const state = {
       mode: 'shoulder',
-      shoulder: { x: 360, y: 430 },
-      ear: { x: 444, y: 310 },
+      shoulder: { x: 541, y: 450 },
+      ear: { ...FIXED_EAR },
       pains: [],
       bgImg: null,
       defaultBgImg: null
@@ -349,13 +359,14 @@
     canvas.addEventListener('pointerdown', (e) => {
       const pt = getCanvasPoint(e);
       if (state.mode === 'shoulder') state.shoulder = pt;
-      else if (state.mode === 'ear') state.ear = pt;
       else if (state.mode === 'pain') state.pains.push(pt);
+      // 귀구멍 연골(state.ear)은 FIXED_EAR로 고정되어 변경되지 않음
       render();
     });
 
     document.querySelectorAll('.mode-bar button[data-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (btn.disabled || btn.dataset.mode === 'ear') return;
         document.querySelectorAll('.mode-bar button[data-mode]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         state.mode = btn.dataset.mode;
