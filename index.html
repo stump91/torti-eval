@@ -19,6 +19,8 @@
       --accent: #1d4ed8;
       --danger: #dc2626;
       --ok: #0f766e;
+      --save: #10b981;
+      --panel-dark: #162230;
     }
     * { box-sizing: border-box; }
     body {
@@ -27,10 +29,15 @@
       background: var(--bg);
       color: var(--text);
     }
-    .wrap {
+    .page {
       max-width: 1120px;
       margin: 0 auto;
       padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .wrap {
       display: grid;
       grid-template-columns: 340px 1fr;
       gap: 16px;
@@ -49,7 +56,7 @@
     h2 { font-size: 14px; margin: 14px 0 8px; color: var(--muted); }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
     label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-    input, button {
+    input, select, button {
       width: 100%;
       padding: 8px 10px;
       border: 1px solid var(--line);
@@ -95,17 +102,6 @@
       color: #334155;
       border: 1px solid var(--line);
     }
-    .records { max-height: 220px; overflow: auto; border-top: 1px solid var(--line); margin-top: 10px; }
-    .rec-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 7px 4px;
-      border-bottom: 1px solid #eef2f6;
-      font-size: 12px;
-      gap: 6px;
-    }
-    .rec-item button { width: auto; padding: 4px 8px; font-size: 11px; }
     .hint { font-size: 12px; color: var(--muted); line-height: 1.45; }
 
     /* 전굴검사 스타일 수평거리 슬라이더 */
@@ -123,11 +119,7 @@
       gap: 8px;
       margin-bottom: 8px;
     }
-    .slider-head label {
-      margin: 0;
-      font-weight: 700;
-      color: var(--text);
-    }
+    .slider-head label { margin: 0; font-weight: 700; color: var(--text); }
     .slider-value {
       display: inline-flex;
       align-items: center;
@@ -145,12 +137,7 @@
       align-items: center;
       gap: 8px;
     }
-    .slider-bound {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--muted);
-      text-align: center;
-    }
+    .slider-bound { font-size: 11px; font-weight: 700; color: var(--muted); text-align: center; }
     input[type="range"].distance-slider {
       -webkit-appearance: none;
       appearance: none;
@@ -197,96 +184,294 @@
       background: #fff;
       color: var(--muted);
     }
+
+    /* 기록 저장 및 이전 자료 비교 섹션 (측만증 평가 스타일) */
+    .history-panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .history-header {
+      background: var(--panel-dark);
+      color: #fff;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .history-header h2 {
+      margin: 0 0 3px;
+      font-size: 17px;
+      color: #fff;
+    }
+    .history-header p {
+      margin: 0;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .history-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .history-actions button {
+      width: auto;
+      padding: 8px 14px;
+      font-size: 13px;
+      border-radius: 8px;
+    }
+    .btn-save-now {
+      background: var(--save);
+      color: #fff;
+      border-color: var(--save);
+    }
+    .btn-dark-ghost {
+      background: #27384d;
+      color: #f1f5f9;
+      border-color: #3b506b;
+    }
+    .history-body {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .compare-box {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+      background: #f8fafc;
+    }
+    .compare-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 10px;
+    }
+    .compare-controls {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto;
+      gap: 10px;
+      align-items: center;
+    }
+    @media (max-width: 780px) {
+      .compare-controls { grid-template-columns: 1fr; }
+      .vs-tag { text-align: center; }
+    }
+    .vs-tag {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+    .compare-btn {
+      width: auto;
+      padding: 9px 18px;
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .compare-result {
+      margin-top: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background: #fff;
+      padding: 12px 14px;
+      display: none;
+    }
+    .compare-result.show { display: block; }
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .cmp-metric {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 9px 11px;
+      background: #f8fafc;
+    }
+    .cmp-metric .k { font-size: 11px; color: var(--muted); }
+    .cmp-metric .v { font-size: 15px; font-weight: 800; margin-top: 2px; }
+    .delta-good { color: var(--ok); }
+    .delta-bad { color: var(--danger); }
+    .delta-flat { color: #334155; }
+
+    .record-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 12px;
+    }
+    .rec-card {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .rec-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .rec-code {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+      word-break: break-all;
+    }
+    .rec-month { font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .rec-summary { font-size: 13px; color: #334155; }
+    .rec-status-alert { color: var(--danger); font-weight: 700; }
+    .rec-status-ok { color: var(--ok); font-weight: 700; }
+    .rec-actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .rec-actions button { padding: 7px 10px; font-size: 12px; }
+    .rec-actions .btn-load { background: #fff; color: var(--text); border-color: var(--line); }
+    .rec-actions .btn-del {
+      width: auto;
+      background: #fff;
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 20px;
+      color: var(--muted);
+      font-size: 13px;
+      border: 1px dashed var(--line);
+      border-radius: 10px;
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <section class="card">
-      <h1>거북목 평가 기록</h1>
-      <div class="sub-path" id="subPathLabel">경로: /torti-eval/</div>
-      <div class="row">
+  <div class="page">
+    <div class="wrap">
+      <section class="card">
+        <h1>거북목 평가 기록</h1>
+        <div class="sub-path" id="subPathLabel">경로: /torti-eval/</div>
+        <div class="row">
+          <div>
+            <label for="subjectCode">대상자 코드 (실명 금지)</label>
+            <input id="subjectCode" placeholder="예: BSJ-26-001" />
+          </div>
+          <div>
+            <label for="evalMonth">평가 월</label>
+            <input id="evalMonth" type="month" value="2026-12" />
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="pxPerCm">보정 기준 (px / cm)</label>
+            <input id="pxPerCm" type="number" step="0.5" min="5" value="28" />
+          </div>
+          <div>
+            <label for="thresholdCm">거북목 기준 (cm)</label>
+            <input id="thresholdCm" type="number" step="0.1" value="2.5" />
+          </div>
+        </div>
+
+        <div class="slider-card">
+          <div class="slider-head">
+            <label for="distanceCmSlider">수평 거리 이동 (cm) · fhp_ref2</label>
+            <span class="slider-value" id="distanceSliderValue">+0.6 cm</span>
+          </div>
+          <div class="slider-row">
+            <span class="slider-bound">-3</span>
+            <input
+              id="distanceCmSlider"
+              class="distance-slider"
+              type="range"
+              min="-3"
+              max="7"
+              step="0.1"
+              value="0.6"
+            />
+            <span class="slider-bound">+7</span>
+          </div>
+          <div class="slider-sub">
+            <span>범위: -3.0 ~ +7.0 cm (0.1 단위)</span>
+            <button id="zeroDistanceBtn" class="reset-zero-btn" type="button">0.0 초기화</button>
+          </div>
+        </div>
+
         <div>
-          <label for="subjectCode">대상자 코드 (실명 금지)</label>
-          <input id="subjectCode" placeholder="예: BSJ-26-001" />
+          <label for="bgUpload">측면 사진 교체 (기본: fhp_ref.jpg)</label>
+          <input id="bgUpload" type="file" accept="image/*" />
         </div>
+
+        <h2>측정 결과</h2>
+        <div class="hint">
+          귀 기준 X (고정): <strong id="earXText">-</strong> ·
+          어깨 기준 X (이동): <strong id="shoulderXText">-</strong><br />
+          수평 거리: <strong id="distCmText">+0.6 cm</strong><br />
+          배경 상태: <strong id="bgStatusText">기본 도면 확인 중...</strong>
+        </div>
+        <div id="statusBadge" class="badge normal">기준 이내 (|거리| ≤ 2.5 cm)</div>
+
+        <div class="btns">
+          <button class="primary" id="saveRecordBtn" type="button">기록 저장</button>
+          <button id="exportImgBtn" type="button">이미지로 저장</button>
+          <button id="exportJsonBtn" type="button">JSON 백업</button>
+          <button id="importJsonBtn" type="button">JSON 복원</button>
+        </div>
+        <input id="importJsonInput" type="file" accept="application/json" hidden />
+      </section>
+
+      <section class="card canvas-box">
+        <div class="mode-bar">
+          <span class="fixed-tag">귀구멍 연골 (고정)</span>
+          <button data-mode="pain" type="button">통증 표시(⚡)</button>
+          <button id="resetBgBtn" type="button">기본 도면 복귀</button>
+          <button class="warn" id="clearMarksBtn" type="button">마커 초기화</button>
+        </div>
+        <canvas id="neckCanvas" width="900" height="620"></canvas>
+        <div class="hint">
+          <strong>fhp_ref.jpg</strong>(머리·목)와 귀구멍 연골 기준선은 고정되며,
+          <strong>fhp_ref2.jpg</strong>(견갑골-상완골)만 슬라이더(-3 ~ +7 cm)에 맞춰 이동해 겹침 없이 표시됩니다.
+          모든 기록은 현재 기기의 브라우저 저장소(localStorage, 키: torti_eval_records_v1)에만 보관됩니다.
+        </div>
+      </section>
+    </div>
+
+    <section class="history-panel" aria-label="기록 저장 및 이전 자료 비교">
+      <div class="history-header">
         <div>
-          <label for="evalMonth">평가 월</label>
-          <input id="evalMonth" type="month" value="2026-12" />
+          <h2>기록 저장 및 이전 자료 비교</h2>
+          <p>현재 브라우저에 안전하게 저장되며, JSON 파일로 백업·이동할 수 있습니다.</p>
+        </div>
+        <div class="history-actions">
+          <button id="saveRecordHeaderBtn" class="btn-save-now" type="button">+ 현재 기록 저장</button>
+          <button id="exportJsonHeaderBtn" class="btn-dark-ghost" type="button">전체 백업(JSON)</button>
+          <button id="importJsonHeaderBtn" class="btn-dark-ghost" type="button">백업 불러오기</button>
         </div>
       </div>
 
-      <div class="row">
-        <div>
-          <label for="pxPerCm">보정 기준 (px / cm)</label>
-          <input id="pxPerCm" type="number" step="0.5" min="5" value="28" />
+      <div class="history-body">
+        <div class="compare-box">
+          <div class="compare-title">두 기록 나란히 비교하기</div>
+          <div class="compare-controls">
+            <select id="compareSelectA" aria-label="비교 기록 A"></select>
+            <span class="vs-tag">VS</span>
+            <select id="compareSelectB" aria-label="비교 기록 B"></select>
+            <button id="compareBtn" class="compare-btn" type="button">비교</button>
+          </div>
+          <div id="compareResult" class="compare-result"></div>
         </div>
-        <div>
-          <label for="thresholdCm">거북목 기준 (cm)</label>
-          <input id="thresholdCm" type="number" step="0.1" value="2.5" />
-        </div>
-      </div>
 
-      <div class="slider-card">
-        <div class="slider-head">
-          <label for="distanceCmSlider">수평 거리 이동 (cm) · fhp_ref2</label>
-          <span class="slider-value" id="distanceSliderValue">+0.6 cm</span>
-        </div>
-        <div class="slider-row">
-          <span class="slider-bound">-3</span>
-          <input
-            id="distanceCmSlider"
-            class="distance-slider"
-            type="range"
-            min="-3"
-            max="7"
-            step="0.1"
-            value="0.6"
-          />
-          <span class="slider-bound">+7</span>
-        </div>
-        <div class="slider-sub">
-          <span>범위: -3.0 ~ +7.0 cm (0.1 단위)</span>
-          <button id="zeroDistanceBtn" class="reset-zero-btn" type="button">0.0 초기화</button>
-        </div>
-      </div>
-
-      <div>
-        <label for="bgUpload">측면 사진 교체 (기본: fhp_ref.jpg)</label>
-        <input id="bgUpload" type="file" accept="image/*" />
-      </div>
-
-      <h2>측정 결과</h2>
-      <div class="hint">
-        귀 기준 X (고정): <strong id="earXText">-</strong> ·
-        어깨 기준 X (이동): <strong id="shoulderXText">-</strong><br />
-        수평 거리: <strong id="distCmText">+0.6 cm</strong><br />
-        배경 상태: <strong id="bgStatusText">기본 도면 확인 중...</strong>
-      </div>
-      <div id="statusBadge" class="badge normal">기준 이내 (≤ 2.5 cm)</div>
-
-      <div class="btns">
-        <button class="primary" id="saveRecordBtn" type="button">기록 저장</button>
-        <button id="exportImgBtn" type="button">이미지로 저장</button>
-        <button id="exportJsonBtn" type="button">JSON 백업</button>
-        <button id="importJsonBtn" type="button">JSON 복원</button>
-      </div>
-      <input id="importJsonInput" type="file" accept="application/json" hidden />
-
-      <div class="records" id="recordList"></div>
-    </section>
-
-    <section class="card canvas-box">
-      <div class="mode-bar">
-        <span class="fixed-tag">귀구멍 연골 (고정)</span>
-        <button data-mode="pain" type="button">통증 표시(⚡)</button>
-        <button id="resetBgBtn" type="button">기본 도면 복귀</button>
-        <button class="warn" id="clearMarksBtn" type="button">마커 초기화</button>
-      </div>
-      <canvas id="neckCanvas" width="900" height="620"></canvas>
-      <div class="hint">
-        <strong>fhp_ref.jpg</strong>(머리·목)와 귀구멍 연골 기준선은 고정되며,
-        <strong>fhp_ref2.jpg</strong>(견갑골-상완골)만 슬라이더(-3 ~ +7 cm)에 맞춰 이동해 겹침 없이 표시됩니다.
-        모든 기록은 현재 기기의 브라우저 저장소(localStorage, 키: torti_eval_records_v1)에만 보관됩니다.
+        <div id="recordList" class="record-cards"></div>
       </div>
     </section>
   </div>
@@ -442,6 +627,11 @@
       return Math.max(1, Number(document.getElementById('pxPerCm').value) || 28);
     }
 
+    function getThresholdCm() {
+      const t = Number(document.getElementById('thresholdCm').value);
+      return Number.isNaN(t) || t <= 0 ? 2.5 : t;
+    }
+
     function clampDistanceCm(val) {
       const num = Number(val);
       if (Number.isNaN(num)) return 0;
@@ -486,7 +676,7 @@
 
     function updateMetricsUI() {
       const distCm = getInputDistanceCm();
-      const threshold = Number(document.getElementById('thresholdCm').value) || 2.5;
+      const threshold = getThresholdCm();
       const isAlert = Math.abs(distCm) > threshold;
 
       document.getElementById('earXText').textContent = Math.round(state.ear.x);
@@ -587,18 +777,18 @@
 
       const midX = (state.ear.x + state.shoulder.x) / 2;
       const labelText = formatSignedCm(distCm);
+      ctx.font = 'bold 14px sans-serif';
       const boxW = Math.max(84, ctx.measureText(labelText).width + 32);
       ctx.fillStyle = '#1d4ed8';
       ctx.fillRect(midX - boxW / 2, state.ear.y - 36, boxW, 26);
       ctx.fillStyle = '#fff';
-      ctx.font = 'bold 14px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(labelText, midX, state.ear.y - 18);
 
       ctx.font = '22px sans-serif';
       state.pains.forEach((p) => ctx.fillText('⚡', p.x - 10, p.y + 8));
 
-      const subjectCode = document.getElementById('subjectCode').value.trim() || 'UNASSIGNED';
+      const subjectCode = document.getElementById('subjectCode').value.trim() || '이름 없음';
       const evalMonth = document.getElementById('evalMonth').value || '';
       ctx.textAlign = 'left';
       ctx.fillStyle = 'rgba(255,255,255,0.92)';
@@ -686,8 +876,12 @@
     });
 
     function loadRecords() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
-      catch { return []; }
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        return Array.isArray(raw) ? raw : [];
+      } catch {
+        return [];
+      }
     }
 
     function saveRecords(list) {
@@ -695,100 +889,150 @@
       renderRecords();
     }
 
+    function formatRecordLabel(rec, idxFromStart) {
+      const code = rec.subject_code || '이름 없음';
+      const month = rec.eval_month || '-';
+      const dist = formatSignedCm(Number(rec.distance_cm) || 0);
+      return `${idxFromStart}. ${month} · ${code} (${dist})`;
+    }
+
+    function populateCompareSelects(records) {
+      const selA = document.getElementById('compareSelectA');
+      const selB = document.getElementById('compareSelectB');
+      const prevA = selA.value;
+      const prevB = selB.value;
+
+      if (records.length === 0) {
+        selA.innerHTML = '<option value="">저장된 기록 없음</option>';
+        selB.innerHTML = '<option value="">저장된 기록 없음</option>';
+        document.getElementById('compareResult').classList.remove('show');
+        return;
+      }
+
+      const optionsHtml = records
+        .map((rec, i) => `<option value="${rec.id}">${formatRecordLabel(rec, i + 1)}</option>`)
+        .join('');
+
+      selA.innerHTML = optionsHtml;
+      selB.innerHTML = optionsHtml;
+
+      const defaultA = records[records.length - 1].id;
+      const defaultB = records.length > 1 ? records[records.length - 2].id : records[records.length - 1].id;
+
+      selA.value = records.some((r) => String(r.id) === prevA) ? prevA : String(defaultA);
+      selB.value = records.some((r) => String(r.id) === prevB) ? prevB : String(defaultB);
+    }
+
+    function renderComparison() {
+      const records = loadRecords();
+      const idA = document.getElementById('compareSelectA').value;
+      const idB = document.getElementById('compareSelectB').value;
+      const box = document.getElementById('compareResult');
+
+      const recA = records.find((r) => String(r.id) === String(idA));
+      const recB = records.find((r) => String(r.id) === String(idB));
+
+      if (!recA || !recB) {
+        box.classList.remove('show');
+        return;
+      }
+
+      const distA = Number(recA.distance_cm) || 0;
+      const distB = Number(recB.distance_cm) || 0;
+      const diffSigned = Number((distA - distB).toFixed(1));
+      const absDiff = Number((Math.abs(distA) - Math.abs(distB)).toFixed(1));
+
+      let trendText = '변화 없음';
+      let trendClass = 'delta-flat';
+      if (absDiff < -0.05) {
+        trendText = `개선 (${absDiff.toFixed(1)} cm)`;
+        trendClass = 'delta-good';
+      } else if (absDiff > 0.05) {
+        trendText = `악화 (+${absDiff.toFixed(1)} cm)`;
+        trendClass = 'delta-bad';
+      }
+
+      const painA = Array.isArray(recA.pains) ? recA.pains.length : 0;
+      const painB = Array.isArray(recB.pains) ? recB.pains.length : 0;
+
+      box.innerHTML = `
+        <div style="font-size:13px;font-weight:700;color:#0f172a;">
+          ${recA.subject_code || '이름 없음'} (${recA.eval_month || '-'}) VS ${recB.subject_code || '이름 없음'} (${recB.eval_month || '-'})
+        </div>
+        <div class="compare-grid">
+          <div class="cmp-metric">
+            <div class="k">선택 기록 A 거리</div>
+            <div class="v">${formatSignedCm(distA)}</div>
+          </div>
+          <div class="cmp-metric">
+            <div class="k">선택 기록 B 거리</div>
+            <div class="v">${formatSignedCm(distB)}</div>
+          </div>
+          <div class="cmp-metric">
+            <div class="k">부호 포함 차이 (A - B)</div>
+            <div class="v">${formatSignedCm(diffSigned)}</div>
+          </div>
+          <div class="cmp-metric">
+            <div class="k">중립(0.0) 기준 변화</div>
+            <div class="v ${trendClass}">${trendText}</div>
+          </div>
+          <div class="cmp-metric">
+            <div class="k">통증 마커 수 (A / B)</div>
+            <div class="v">⚡ ${painA}개 / ⚡ ${painB}개</div>
+          </div>
+        </div>
+      `;
+      box.classList.add('show');
+    }
+
+    function applyRecordToEditor(rec) {
+      document.getElementById('subjectCode').value = rec.subject_code === '이름 없음' ? '' : (rec.subject_code || '');
+      document.getElementById('evalMonth').value = rec.eval_month || '2026-12';
+      if (rec.px_per_cm) document.getElementById('pxPerCm').value = rec.px_per_cm;
+      if (rec.threshold_cm) document.getElementById('thresholdCm').value = rec.threshold_cm;
+      distanceSlider.value = String(clampDistanceCm(rec.distance_cm));
+      state.pains = Array.isArray(rec.pains) ? rec.pains.map((p) => ({ x: p.x, y: p.y })) : [];
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
     function renderRecords() {
       const list = loadRecords();
       const box = document.getElementById('recordList');
+      populateCompareSelects(list);
+
+      if (list.length === 0) {
+        box.innerHTML = '<div class="empty-state">저장된 기록이 없습니다. 상단의 <strong>+ 현재 기록 저장</strong>을 눌러 첫 평가를 저장하세요.</div>';
+        return;
+      }
+
       box.innerHTML = '';
       list.slice().reverse().forEach((rec) => {
-        const row = document.createElement('div');
-        row.className = 'rec-item';
+        const dist = Number(rec.distance_cm) || 0;
+        const threshold = Number(rec.threshold_cm) || 2.5;
+        const isAlert = Math.abs(dist) > threshold;
+        const painCount = Array.isArray(rec.pains) ? rec.pains.length : 0;
 
-        const info = document.createElement('span');
-        info.innerHTML = `<strong>${rec.subject_code}</strong> · ${rec.eval_month} · ${formatSignedCm(Number(rec.distance_cm) || 0)}`;
+        const card = document.createElement('div');
+        card.className = 'rec-card';
 
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.textContent = '삭제';
-        delBtn.addEventListener('click', () => {
-          const next = loadRecords().filter((item) => item.id !== rec.id);
-          saveRecords(next);
-        });
+        const top = document.createElement('div');
+        top.className = 'rec-top';
+        top.innerHTML = `
+          <span class="rec-code">${rec.subject_code || '이름 없음'}</span>
+          <span class="rec-month">${rec.eval_month || '-'}</span>
+        `;
 
-        row.appendChild(info);
-        row.appendChild(delBtn);
-        box.appendChild(row);
-      });
-    }
+        const summary = document.createElement('div');
+        summary.className = 'rec-summary';
+        summary.innerHTML = `
+          FHP: <strong>${formatSignedCm(dist)}</strong> · ⚡ ${painCount}개 ·
+          <span class="${isAlert ? 'rec-status-alert' : 'rec-status-ok'}">${isAlert ? '의심' : '정상'}</span>
+        `;
 
-    document.getElementById('saveRecordBtn').addEventListener('click', () => {
-      const subjectCode = document.getElementById('subjectCode').value.trim() || 'UNASSIGNED';
-      const evalMonth = document.getElementById('evalMonth').value || '';
-      const distCm = getInputDistanceCm();
-      const list = loadRecords();
-      list.push({
-        id: Date.now(),
-        subject_code: subjectCode,
-        eval_month: evalMonth,
-        distance_cm: distCm,
-        shoulder: state.shoulder,
-        ear: state.ear,
-        pains: state.pains
-      });
-      saveRecords(list);
-    });
+        const actions = document.createElement('div');
+        actions.className = 'rec-actions';
 
-    document.getElementById('exportImgBtn').addEventListener('click', () => {
-      const link = document.createElement('a');
-      const subjectCode = document.getElementById('subjectCode').value.trim() || 'UNASSIGNED';
-      link.download = `torti-eval_${subjectCode}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-    });
-
-    document.getElementById('exportJsonBtn').addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(loadRecords(), null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.download = 'torti-eval-backup.json';
-      link.href = url;
-      link.click();
-      URL.revokeObjectURL(url);
-    });
-
-    document.getElementById('importJsonBtn').addEventListener('click', () => {
-      document.getElementById('importJsonInput').click();
-    });
-
-    document.getElementById('importJsonInput').addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          if (Array.isArray(parsed)) {
-            saveRecords(parsed);
-          }
-        } catch {
-          alert('JSON 파일 형식이 올바르지 않습니다.');
-        }
-      };
-      reader.readAsText(file);
-    });
-
-    renderRecords();
-    render();
-    loadDefaultBackgrounds();
-
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', async () => {
-        try {
-          await navigator.serviceWorker.register('./sw.js', { scope: './' });
-        } catch {
-          await navigator.serviceWorker.register('./sw.js.js', { scope: './' }).catch(() => {});
-        }
-      });
-    }
-  </script>
-</body>
-</html>
+        const loadBtn = document.createElement('button');
+        loadBtn.type = 'button';
+        loadBtn
