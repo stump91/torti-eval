@@ -61,7 +61,6 @@
     button { cursor: pointer; font-weight: 600; }
     button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
     button.warn { background: #fef2f2; color: var(--danger); border-color: #fecaca; }
-    button:disabled { opacity: 0.65; cursor: not-allowed; }
     .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
     .badge {
       display: inline-block;
@@ -144,7 +143,7 @@
       </div>
 
       <div style="margin-bottom: 8px;">
-        <label for="distanceCmInput">수평 거리 입력 (cm) · 어깨 그림 자동 이동</label>
+        <label for="distanceCmInput">수평 거리 입력 (cm) · fhp_ref2 자동 이동</label>
         <input id="distanceCmInput" class="input-highlight" type="number" step="0.1" min="0" max="15" value="4.3" />
       </div>
 
@@ -182,8 +181,8 @@
       </div>
       <canvas id="neckCanvas" width="900" height="620"></canvas>
       <div class="hint">
-        귀구멍 앞쪽 연골 위치는 고정되어 있으며, 좌측에 <strong>수평 거리(cm)</strong>를 입력하면
-        아래쪽 견갑골-상완골(어깨 중심 그림)과 기준선이 수평 거리만큼 자동으로 이동하여 표시됩니다.
+        <strong>fhp_ref.jpg</strong>(머리·목)와 귀구멍 연골 기준선은 고정되며,
+        <strong>fhp_ref2.jpg</strong>(견갑골-상완골)만 하단 구역에서 입력한 수평 거리만큼 이동해 겹침 없이 표시됩니다.
         모든 기록은 현재 기기의 브라우저 저장소(localStorage, 키: torti_eval_records_v1)에만 보관됩니다.
       </div>
     </section>
@@ -193,11 +192,14 @@
     const APP_BASE_PATH = '/torti-eval/';
     const STORAGE_KEY = 'torti_eval_records_v1';
     const REF_IMAGE_NAME = 'fhp_ref.jpg';
+    const REF_IMAGE_2_NAME = 'fhp_ref2.jpg';
 
-    // 머리·목 하단 잔선이 아래 견갑골-상완골 영역에 딸려오지 않도록 분리 비율 상향
-    const SPLIT_RATIO_Y = 0.71;
     const FIXED_EAR = { x: 419, y: 224 };
-    const BASE_SHOULDER_Y = 472;
+    const SHOULDER_DRAW_Y = 395;
+    const SHOULDER_DRAW_W = 190;
+    const SHOULDER_DRAW_H = 210;
+    const SHOULDER_MARKER_OFFSET_X = 96;
+    const SHOULDER_MARKER_OFFSET_Y = 92;
 
     const canvas = document.getElementById('neckCanvas');
     const ctx = canvas.getContext('2d');
@@ -205,10 +207,12 @@
     const state = {
       mode: 'view',
       ear: { ...FIXED_EAR },
-      shoulder: { x: FIXED_EAR.x, y: BASE_SHOULDER_Y },
+      shoulder: { x: FIXED_EAR.x, y: SHOULDER_DRAW_Y + SHOULDER_MARKER_OFFSET_Y },
       pains: [],
       bgImg: null,
       defaultBgImg: null,
+      shoulderImg: null,
+      shoulderTransparentCanvas: null,
       isCustomBg: false
     };
 
@@ -228,34 +232,76 @@
       document.getElementById('bgStatusText').textContent = text;
     }
 
-    function loadDefaultBackground() {
-      const candidates = [
-        `${getBaseUrl()}${REF_IMAGE_NAME}`,
-        `./${REF_IMAGE_NAME}`
-      ];
+    function createTransparentShoulderCanvas(img) {
+      const off = document.createElement('canvas');
+      off.width = img.width;
+      off.height = img.height;
+      const octx = off.getContext('2d');
+      octx.drawImage(img, 0, 0);
+      const imageData = octx.getImageData(0, 0, off.width, off.height);
+      const data = imageData.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        if (r > 235 && g > 235 && b > 235) {
+          data[i + 3] = 0;
+        }
+      }
+      octx.putImageData(imageData, 0, 0);
+      return off;
+    }
 
+    function loadImageWithCandidates(fileName, onSuccess, onFail) {
+      const candidates = [
+        `${getBaseUrl()}${fileName}`,
+        `./${fileName}`
+      ];
       function tryLoad(idx) {
         if (idx >= candidates.length) {
-          state.defaultBgImg = null;
-          state.bgImg = null;
-          state.isCustomBg = false;
-          setBgStatus('기본 가이드 (fhp_ref.jpg 미확인)');
-          render();
+          if (onFail) onFail();
           return;
         }
         const img = new Image();
-        img.onload = () => {
-          state.defaultBgImg = img;
-          state.bgImg = img;
-          state.isCustomBg = false;
-          setBgStatus(`${REF_IMAGE_NAME} (기본 도면)`);
-          render();
-        };
+        img.onload = () => onSuccess(img);
         img.onerror = () => tryLoad(idx + 1);
         img.src = candidates[idx];
       }
-
       tryLoad(0);
+    }
+
+    function loadDefaultBackgrounds() {
+      loadImageWithCandidates(
+        REF_IMAGE_NAME,
+        (img) => {
+          state.defaultBgImg = img;
+          state.bgImg = img;
+          state.isCustomBg = false;
+          setBgStatus(`${REF_IMAGE_NAME} + ${REF_IMAGE_2_NAME}`);
+          render();
+        },
+        () => {
+          state.defaultBgImg = null;
+          state.bgImg = null;
+          state.isCustomBg = false;
+          setBgStatus(`기본 가이드 (${REF_IMAGE_NAME} 미확인)`);
+          render();
+        }
+      );
+
+      loadImageWithCandidates(
+        REF_IMAGE_2_NAME,
+        (img) => {
+          state.shoulderImg = img;
+          state.shoulderTransparentCanvas = createTransparentShoulderCanvas(img);
+          render();
+        },
+        () => {
+          state.shoulderImg = null;
+          state.shoulderTransparentCanvas = null;
+          render();
+        }
+      );
     }
 
     function getPxPerCm() {
@@ -268,14 +314,21 @@
       return Number(val.toFixed(1));
     }
 
+    function getShoulderDrawX() {
+      const offsetPx = getInputDistanceCm() * getPxPerCm();
+      const baseX = FIXED_EAR.x - SHOULDER_MARKER_OFFSET_X;
+      return Math.min(
+        canvas.width - SHOULDER_DRAW_W - 16,
+        Math.max(16, baseX + offsetPx)
+      );
+    }
+
     function syncShoulderFromInput() {
-      const pxPerCm = getPxPerCm();
-      const distCm = getInputDistanceCm();
-      const offsetPx = distCm * pxPerCm;
+      const drawX = getShoulderDrawX();
       state.ear = { ...FIXED_EAR };
       state.shoulder = {
-        x: state.ear.x + offsetPx,
-        y: BASE_SHOULDER_Y
+        x: drawX + SHOULDER_MARKER_OFFSET_X,
+        y: SHOULDER_DRAW_Y + SHOULDER_MARKER_OFFSET_Y
       };
     }
 
@@ -295,15 +348,12 @@
       badge.className = `badge ${isAlert ? 'alert' : 'normal'}`;
     }
 
-    function drawGuideSkeleton(offsetPx) {
+    function drawGuideSkeleton() {
       ctx.save();
       ctx.strokeStyle = '#94a3b8';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(state.ear.x, 190, 85, Math.PI * 0.75, Math.PI * 2.15);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(state.ear.x + offsetPx, BASE_SHOULDER_Y, 34, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -311,79 +361,61 @@
     function render() {
       syncShoulderFromInput();
       const distCm = getInputDistanceCm();
-      const offsetPx = state.shoulder.x - state.ear.x;
+      const shoulderDrawX = getShoulderDrawX();
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+      // 1. 기준 배경 (fhp_ref.jpg 고정, 사용자 업로드 시 교체)
       if (state.bgImg) {
-        const scale = Math.min(canvas.width / state.bgImg.width, canvas.height / state.bgImg.height);
-        const w = state.bgImg.width * scale;
-        const h = state.bgImg.height * scale;
-        const x = (canvas.width - w) / 2;
-        const y = (canvas.height - h) / 2;
-
         if (!state.isCustomBg) {
-          const splitSrcY = Math.round(state.bgImg.height * SPLIT_RATIO_Y);
-          const topDstH = h * SPLIT_RATIO_Y;
-          const splitDstY = y + topDstH;
-          const bottomSrcH = state.bgImg.height - splitSrcY;
-          const bottomDstH = Math.min(h - topDstH, canvas.height - splitDstY - 12);
-
-          // 1. 상단 고정 영역 (머리·목)
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(0, 0, canvas.width, splitDstY);
-          ctx.clip();
-          ctx.drawImage(
-            state.bgImg,
-            0, 0, state.bgImg.width, splitSrcY,
-            x, y, w, topDstH
-          );
-          ctx.restore();
-
-          // 2. 하단 이동 영역 전용 클리핑 박스 (캔버스 하단·좌우 잘림 방지)
-          const bottomBoxTop = splitDstY;
-          const bottomBoxH = Math.max(0, canvas.height - bottomBoxTop - 10);
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(10, bottomBoxTop, canvas.width - 20, bottomBoxH);
-          ctx.clip();
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(10, bottomBoxTop, canvas.width - 20, bottomBoxH);
-
-          // 견갑골-상완골만 수평 이동
-          const drawW = w * 0.72;
-          const drawH = Math.min(bottomDstH, bottomBoxH);
-          const drawX = Math.min(
-            canvas.width - drawW - 16,
-            Math.max(16, x + offsetPx - 40)
-          );
-          ctx.drawImage(
-            state.bgImg,
-            Math.round(state.bgImg.width * 0.25), splitSrcY,
-            Math.round(state.bgImg.width * 0.75), bottomSrcH,
-            drawX, bottomBoxTop, drawW, drawH
-          );
-          ctx.restore();
+          const topH = 420;
+          const scale = Math.min((canvas.width * 0.62) / state.bgImg.width, topH / state.bgImg.height);
+          const w = state.bgImg.width * scale;
+          const h = state.bgImg.height * scale;
+          const x = 140;
+          const y = 10;
+          ctx.drawImage(state.bgImg, x, y, w, h);
         } else {
+          const scale = Math.min(canvas.width / state.bgImg.width, canvas.height / state.bgImg.height);
+          const w = state.bgImg.width * scale;
+          const h = state.bgImg.height * scale;
+          const x = (canvas.width - w) / 2;
+          const y = (canvas.height - h) / 2;
           ctx.drawImage(state.bgImg, x, y, w, h);
         }
       } else {
-        drawGuideSkeleton(offsetPx);
+        drawGuideSkeleton();
+      }
+
+      // 2. 이동 도면 (fhp_ref2.jpg 하단 분리 배치)
+      if (!state.isCustomBg && state.shoulderTransparentCanvas) {
+        ctx.drawImage(
+          state.shoulderTransparentCanvas,
+          shoulderDrawX,
+          SHOULDER_DRAW_Y,
+          SHOULDER_DRAW_W,
+          SHOULDER_DRAW_H
+        );
+      } else if (!state.isCustomBg) {
+        ctx.save();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(shoulderDrawX, SHOULDER_DRAW_Y, SHOULDER_DRAW_W, SHOULDER_DRAW_H);
+        ctx.restore();
       }
 
       ctx.save();
-      // 수직 점선 (귀 기준, 어깨 기준)
+      // 수직 점선 (귀 기준 고정, 어깨 기준 이동)
       ctx.setLineDash([8, 8]);
       ctx.lineWidth = 2;
       ctx.strokeStyle = '#2563eb';
       ctx.beginPath();
       ctx.moveTo(state.ear.x, 40);
-      ctx.lineTo(state.ear.x, canvas.height - 30);
+      ctx.lineTo(state.ear.x, canvas.height - 15);
       ctx.moveTo(state.shoulder.x, 40);
-      ctx.lineTo(state.shoulder.x, canvas.height - 30);
+      ctx.lineTo(state.shoulder.x, canvas.height - 15);
       ctx.stroke();
       ctx.setLineDash([]);
 
@@ -467,13 +499,13 @@
 
     document.getElementById('resetBgBtn').addEventListener('click', () => {
       document.getElementById('bgUpload').value = '';
+      state.isCustomBg = false;
       if (state.defaultBgImg) {
         state.bgImg = state.defaultBgImg;
-        state.isCustomBg = false;
-        setBgStatus(`${REF_IMAGE_NAME} (기본 도면)`);
+        setBgStatus(`${REF_IMAGE_NAME} + ${REF_IMAGE_2_NAME}`);
         render();
       } else {
-        loadDefaultBackground();
+        loadDefaultBackgrounds();
       }
     });
 
@@ -595,7 +627,7 @@
     });
 
     renderRecords();
-    loadDefaultBackground();
+    loadDefaultBackgrounds();
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
