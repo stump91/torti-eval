@@ -274,32 +274,97 @@
       color: #fff;
       border-color: var(--accent);
     }
+
+    /* 측만증 평가처럼 두 자료만 그림으로 나란히 비교 */
     .compare-result {
-      margin-top: 12px;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-      background: #fff;
-      padding: 12px 14px;
+      border: 1px solid #bfdbfe;
+      border-radius: 12px;
+      background: #f8fbff;
+      padding: 14px;
       display: none;
+      flex-direction: column;
+      gap: 12px;
     }
-    .compare-result.show { display: block; }
-    .compare-grid {
+    .compare-result.show { display: flex; }
+
+    .compare-summary-bar {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      grid-template-columns: repeat(3, 1fr);
       gap: 10px;
-      margin-top: 8px;
     }
-    .cmp-metric {
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 9px 11px;
-      background: #f8fafc;
+    @media (max-width: 780px) {
+      .compare-summary-bar { grid-template-columns: 1fr; }
     }
-    .cmp-metric .k { font-size: 11px; color: var(--muted); }
-    .cmp-metric .v { font-size: 15px; font-weight: 800; margin-top: 2px; }
+    .summary-pill {
+      background: #fff;
+      border: 1px solid #dbe2ea;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
     .delta-good { color: var(--ok); }
     .delta-bad { color: var(--danger); }
     .delta-flat { color: #334155; }
+
+    .compare-canvas-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 820px) {
+      .compare-canvas-grid { grid-template-columns: 1fr; }
+    }
+    .cmp-panel {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .cmp-panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .cmp-panel-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #0f172a;
+      word-break: break-all;
+    }
+    .cmp-role-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .cmp-role-base {
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .cmp-role-latest {
+      background: #1d4ed8;
+      color: #fff;
+    }
+    .cmp-panel canvas {
+      width: 100%;
+      height: auto;
+      border: 1px solid #dbe2ea;
+      border-radius: 10px;
+      background: #fff;
+    }
 
     .record-cards {
       display: grid;
@@ -468,7 +533,30 @@
             <select id="compareSelectB" aria-label="비교 기록 B"></select>
             <button id="compareBtn" class="compare-btn" type="button">비교</button>
           </div>
-          <div id="compareResult" class="compare-result"></div>
+        </div>
+
+        <div id="compareResult" class="compare-result">
+          <div class="compare-summary-bar">
+            <div class="summary-pill" id="cmpDiffPill">FHP 변화: -</div>
+            <div class="summary-pill" id="cmpTrendPill">중립(0.0) 기준: -</div>
+            <div class="summary-pill" id="cmpStatusPill">의심 여부: -</div>
+          </div>
+          <div class="compare-canvas-grid">
+            <div class="cmp-panel">
+              <div class="cmp-panel-head">
+                <span class="cmp-panel-title" id="cmpTitleA">-</span>
+                <span class="cmp-role-badge cmp-role-base">기준(이전)</span>
+              </div>
+              <canvas id="cmpCanvasA" width="900" height="620"></canvas>
+            </div>
+            <div class="cmp-panel">
+              <div class="cmp-panel-head">
+                <span class="cmp-panel-title" id="cmpTitleB">-</span>
+                <span class="cmp-role-badge cmp-role-latest">비교(최근)</span>
+              </div>
+              <canvas id="cmpCanvasB" width="900" height="620"></canvas>
+            </div>
+          </div>
         </div>
 
         <div id="recordList" class="record-cards"></div>
@@ -498,6 +586,10 @@
 
     const canvas = document.getElementById('neckCanvas');
     const ctx = canvas.getContext('2d');
+    const cmpCanvasA = document.getElementById('cmpCanvasA');
+    const cmpCtxA = cmpCanvasA.getContext('2d');
+    const cmpCanvasB = document.getElementById('cmpCanvasB');
+    const cmpCtxB = cmpCanvasB.getContext('2d');
     const distanceSlider = document.getElementById('distanceCmSlider');
 
     const state = {
@@ -511,7 +603,8 @@
       shoulderDrawSource: null,
       isCustomBg: false,
       ref1Loaded: false,
-      ref2Loaded: false
+      ref2Loaded: false,
+      isComparing: false
     };
 
     function getBaseUrl() {
@@ -594,6 +687,7 @@
           state.ref1Loaded = true;
           updateBgStatusLabel();
           render();
+          if (state.isComparing) renderComparison();
         },
         () => {
           state.defaultBgImg = null;
@@ -601,6 +695,7 @@
           state.ref1Loaded = false;
           updateBgStatusLabel();
           render();
+          if (state.isComparing) renderComparison();
         }
       );
 
@@ -612,6 +707,7 @@
           state.ref2Loaded = true;
           updateBgStatusLabel();
           render();
+          if (state.isComparing) renderComparison();
         },
         () => {
           state.shoulderImg = null;
@@ -619,6 +715,7 @@
           state.ref2Loaded = false;
           updateBgStatusLabel();
           render();
+          if (state.isComparing) renderComparison();
         }
       );
     }
@@ -656,17 +753,17 @@
       document.getElementById('distanceSliderValue').textContent = formatSignedCm(val);
     }
 
-    function getShoulderDrawX() {
-      const offsetPx = getInputDistanceCm() * getPxPerCm();
+    function computeShoulderDrawX(distCm, pxPerCm, targetW) {
+      const offsetPx = distCm * pxPerCm;
       const baseX = FIXED_EAR.x - SHOULDER_MARKER_OFFSET_X;
       return Math.min(
-        canvas.width - SHOULDER_DRAW_W - 16,
+        targetW - SHOULDER_DRAW_W - 16,
         Math.max(16, baseX + offsetPx)
       );
     }
 
     function syncShoulderFromInput() {
-      const drawX = getShoulderDrawX();
+      const drawX = computeShoulderDrawX(getInputDistanceCm(), getPxPerCm(), canvas.width);
       state.ear = { ...FIXED_EAR };
       state.shoulder = {
         x: drawX + SHOULDER_MARKER_OFFSET_X,
@@ -690,117 +787,138 @@
       badge.className = `badge ${isAlert ? 'alert' : 'normal'}`;
     }
 
-    function drawGuideSkeleton() {
-      ctx.save();
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(state.ear.x, 190, 85, Math.PI * 0.75, Math.PI * 2.15);
-      ctx.stroke();
-      ctx.restore();
+    function drawGuideSkeleton(targetCtx, earPt) {
+      targetCtx.save();
+      targetCtx.strokeStyle = '#94a3b8';
+      targetCtx.lineWidth = 2;
+      targetCtx.beginPath();
+      targetCtx.arc(earPt.x, 190, 85, Math.PI * 0.75, Math.PI * 2.15);
+      targetCtx.stroke();
+      targetCtx.restore();
     }
 
-    function render() {
-      updateSliderTrackFill();
-      syncShoulderFromInput();
-      const distCm = getInputDistanceCm();
-      const shoulderDrawX = getShoulderDrawX();
+    // 메인 캔버스와 비교 캔버스 공용 렌더링 함수
+    function drawFhpScene(targetCtx, targetW, targetH, opts) {
+      const distCm = clampDistanceCm(opts.distCm);
+      const pxPerCm = Math.max(1, Number(opts.pxPerCm) || 28);
+      const pains = Array.isArray(opts.pains) ? opts.pains : [];
+      const subjectCode = opts.subjectCode || '이름 없음';
+      const evalMonth = opts.evalMonth || '';
+      const useCustomBg = Boolean(opts.useCustomBg && state.bgImg);
 
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const headImg = useCustomBg ? state.bgImg : state.defaultBgImg;
+      const earPt = { ...FIXED_EAR };
+      const shoulderDrawX = computeShoulderDrawX(distCm, pxPerCm, targetW);
+      const shoulderPt = {
+        x: shoulderDrawX + SHOULDER_MARKER_OFFSET_X,
+        y: SHOULDER_DRAW_Y + SHOULDER_MARKER_OFFSET_Y
+      };
 
-      if (state.bgImg && state.bgImg.naturalWidth > 0) {
-        if (!state.isCustomBg) {
-          const scale = Math.min(canvas.width / state.bgImg.naturalWidth, HEAD_DRAW_SCALE_H / state.bgImg.naturalHeight);
-          const w = state.bgImg.naturalWidth * scale;
-          const h = state.bgImg.naturalHeight * scale;
-          const x = (canvas.width - w) / 2 + HEAD_DRAW_OFFSET_X;
+      targetCtx.clearRect(0, 0, targetW, targetH);
+      targetCtx.fillStyle = '#ffffff';
+      targetCtx.fillRect(0, 0, targetW, targetH);
+
+      if (headImg && headImg.naturalWidth > 0) {
+        if (!useCustomBg) {
+          const scale = Math.min(targetW / headImg.naturalWidth, HEAD_DRAW_SCALE_H / headImg.naturalHeight);
+          const w = headImg.naturalWidth * scale;
+          const h = headImg.naturalHeight * scale;
+          const x = (targetW - w) / 2 + HEAD_DRAW_OFFSET_X;
           const y = HEAD_DRAW_OFFSET_Y;
-          ctx.drawImage(state.bgImg, x, y, w, h);
+          targetCtx.drawImage(headImg, x, y, w, h);
         } else {
-          const scale = Math.min(canvas.width / state.bgImg.naturalWidth, canvas.height / state.bgImg.naturalHeight);
-          const w = state.bgImg.naturalWidth * scale;
-          const h = state.bgImg.naturalHeight * scale;
-          const x = (canvas.width - w) / 2;
-          const y = (canvas.height - h) / 2;
-          ctx.drawImage(state.bgImg, x, y, w, h);
+          const scale = Math.min(targetW / headImg.naturalWidth, targetH / headImg.naturalHeight);
+          const w = headImg.naturalWidth * scale;
+          const h = headImg.naturalHeight * scale;
+          const x = (targetW - w) / 2;
+          const y = (targetH - h) / 2;
+          targetCtx.drawImage(headImg, x, y, w, h);
         }
       } else {
-        drawGuideSkeleton();
+        drawGuideSkeleton(targetCtx, earPt);
       }
 
-      if (!state.isCustomBg && state.shoulderDrawSource) {
-        ctx.drawImage(
+      if (!useCustomBg && state.shoulderDrawSource) {
+        targetCtx.drawImage(
           state.shoulderDrawSource,
           shoulderDrawX,
           SHOULDER_DRAW_Y,
           SHOULDER_DRAW_W,
           SHOULDER_DRAW_H
         );
-      } else if (!state.isCustomBg) {
-        ctx.save();
-        ctx.strokeStyle = '#94a3b8';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(shoulderDrawX, SHOULDER_DRAW_Y, SHOULDER_DRAW_W, SHOULDER_DRAW_H);
-        ctx.restore();
+      } else if (!useCustomBg) {
+        targetCtx.save();
+        targetCtx.strokeStyle = '#94a3b8';
+        targetCtx.lineWidth = 2;
+        targetCtx.strokeRect(shoulderDrawX, SHOULDER_DRAW_Y, SHOULDER_DRAW_W, SHOULDER_DRAW_H);
+        targetCtx.restore();
       }
 
-      ctx.save();
-      ctx.setLineDash([8, 8]);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#2563eb';
-      ctx.beginPath();
-      ctx.moveTo(state.ear.x, 30);
-      ctx.lineTo(state.ear.x, canvas.height - 15);
-      ctx.moveTo(state.shoulder.x, 30);
-      ctx.lineTo(state.shoulder.x, canvas.height - 15);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      targetCtx.save();
+      targetCtx.setLineDash([8, 8]);
+      targetCtx.lineWidth = 2;
+      targetCtx.strokeStyle = '#2563eb';
+      targetCtx.beginPath();
+      targetCtx.moveTo(earPt.x, 30);
+      targetCtx.lineTo(earPt.x, targetH - 15);
+      targetCtx.moveTo(shoulderPt.x, 30);
+      targetCtx.lineTo(shoulderPt.x, targetH - 15);
+      targetCtx.stroke();
+      targetCtx.setLineDash([]);
 
-      ctx.strokeStyle = '#dc2626';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(state.ear.x, state.ear.y);
-      ctx.lineTo(state.shoulder.x, state.ear.y);
-      ctx.stroke();
+      targetCtx.strokeStyle = '#dc2626';
+      targetCtx.lineWidth = 3;
+      targetCtx.beginPath();
+      targetCtx.moveTo(earPt.x, earPt.y);
+      targetCtx.lineTo(shoulderPt.x, earPt.y);
+      targetCtx.stroke();
 
-      ctx.fillStyle = '#2563eb';
-      ctx.beginPath();
-      ctx.arc(state.shoulder.x, state.shoulder.y, 7, 0, Math.PI * 2);
-      ctx.fill();
+      targetCtx.fillStyle = '#2563eb';
+      targetCtx.beginPath();
+      targetCtx.arc(shoulderPt.x, shoulderPt.y, 7, 0, Math.PI * 2);
+      targetCtx.fill();
 
-      ctx.fillStyle = '#dc2626';
-      ctx.beginPath();
-      ctx.arc(state.ear.x, state.ear.y, 7, 0, Math.PI * 2);
-      ctx.fill();
+      targetCtx.fillStyle = '#dc2626';
+      targetCtx.beginPath();
+      targetCtx.arc(earPt.x, earPt.y, 7, 0, Math.PI * 2);
+      targetCtx.fill();
 
-      const midX = (state.ear.x + state.shoulder.x) / 2;
+      const midX = (earPt.x + shoulderPt.x) / 2;
       const labelText = formatSignedCm(distCm);
-      ctx.font = 'bold 14px sans-serif';
-      const boxW = Math.max(84, ctx.measureText(labelText).width + 32);
-      ctx.fillStyle = '#1d4ed8';
-      ctx.fillRect(midX - boxW / 2, state.ear.y - 36, boxW, 26);
-      ctx.fillStyle = '#fff';
-      ctx.textAlign = 'center';
-      ctx.fillText(labelText, midX, state.ear.y - 18);
+      targetCtx.font = 'bold 14px sans-serif';
+      const boxW = Math.max(84, targetCtx.measureText(labelText).width + 32);
+      targetCtx.fillStyle = '#1d4ed8';
+      targetCtx.fillRect(midX - boxW / 2, earPt.y - 36, boxW, 26);
+      targetCtx.fillStyle = '#fff';
+      targetCtx.textAlign = 'center';
+      targetCtx.fillText(labelText, midX, earPt.y - 18);
 
-      ctx.font = '22px sans-serif';
-      state.pains.forEach((p) => ctx.fillText('⚡', p.x - 10, p.y + 8));
+      targetCtx.font = '22px sans-serif';
+      pains.forEach((p) => targetCtx.fillText('⚡', p.x - 10, p.y + 8));
 
-      const subjectCode = document.getElementById('subjectCode').value.trim() || '이름 없음';
-      const evalMonth = document.getElementById('evalMonth').value || '';
-      ctx.textAlign = 'left';
-      ctx.fillStyle = 'rgba(255,255,255,0.92)';
-      ctx.fillRect(16, 16, 310, 56);
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.strokeRect(16, 16, 310, 56);
-      ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 13px sans-serif';
-      ctx.fillText(`코드: ${subjectCode} | 월: ${evalMonth}`, 26, 38);
-      ctx.fillText(`전방머리거리(FHP): ${labelText}`, 26, 59);
-      ctx.restore();
+      targetCtx.textAlign = 'left';
+      targetCtx.fillStyle = 'rgba(255,255,255,0.92)';
+      targetCtx.fillRect(16, 16, 310, 56);
+      targetCtx.strokeStyle = '#cbd5e1';
+      targetCtx.strokeRect(16, 16, 310, 56);
+      targetCtx.fillStyle = '#0f172a';
+      targetCtx.font = 'bold 13px sans-serif';
+      targetCtx.fillText(`코드: ${subjectCode} | 월: ${evalMonth}`, 26, 38);
+      targetCtx.fillText(`전방머리거리(FHP): ${labelText}`, 26, 59);
+      targetCtx.restore();
+    }
 
+    function render() {
+      updateSliderTrackFill();
+      syncShoulderFromInput();
+      drawFhpScene(ctx, canvas.width, canvas.height, {
+        distCm: getInputDistanceCm(),
+        pxPerCm: getPxPerCm(),
+        pains: state.pains,
+        subjectCode: document.getElementById('subjectCode').value.trim() || '이름 없음',
+        evalMonth: document.getElementById('evalMonth').value || '',
+        useCustomBg: state.isCustomBg
+      });
       updateMetricsUI();
     }
 
@@ -906,6 +1024,7 @@
         selA.innerHTML = '<option value="">저장된 기록 없음</option>';
         selB.innerHTML = '<option value="">저장된 기록 없음</option>';
         document.getElementById('compareResult').classList.remove('show');
+        state.isComparing = false;
         return;
       }
 
@@ -916,8 +1035,8 @@
       selA.innerHTML = optionsHtml;
       selB.innerHTML = optionsHtml;
 
-      const defaultA = records[records.length - 1].id;
-      const defaultB = records.length > 1 ? records[records.length - 2].id : records[records.length - 1].id;
+      const defaultA = records.length > 1 ? records[records.length - 2].id : records[0].id;
+      const defaultB = records[records.length - 1].id;
 
       selA.value = records.some((r) => String(r.id) === prevA) ? prevA : String(defaultA);
       selB.value = records.some((r) => String(r.id) === prevB) ? prevB : String(defaultB);
@@ -934,15 +1053,24 @@
 
       if (!recA || !recB) {
         box.classList.remove('show');
+        state.isComparing = false;
         return;
       }
 
+      state.isComparing = true;
+      box.classList.add('show');
+
       const distA = Number(recA.distance_cm) || 0;
       const distB = Number(recB.distance_cm) || 0;
-      const diffSigned = Number((distA - distB).toFixed(1));
-      const absDiff = Number((Math.abs(distA) - Math.abs(distB)).toFixed(1));
+      const diffSigned = Number((distB - distA).toFixed(1));
+      const absDiff = Number((Math.abs(distB) - Math.abs(distA)).toFixed(1));
 
-      let trendText = '변화 없음';
+      const thA = Number(recA.threshold_cm) || 2.5;
+      const thB = Number(recB.threshold_cm) || 2.5;
+      const statusA = Math.abs(distA) > thA ? '의심' : '정상';
+      const statusB = Math.abs(distB) > thB ? '의심' : '정상';
+
+      let trendText = '변화 없음 (0.0 cm)';
       let trendClass = 'delta-flat';
       if (absDiff < -0.05) {
         trendText = `개선 (${absDiff.toFixed(1)} cm)`;
@@ -952,37 +1080,33 @@
         trendClass = 'delta-bad';
       }
 
-      const painA = Array.isArray(recA.pains) ? recA.pains.length : 0;
-      const painB = Array.isArray(recB.pains) ? recB.pains.length : 0;
+      document.getElementById('cmpDiffPill').innerHTML =
+        `FHP 변화: <span class="${diffSigned === 0 ? 'delta-flat' : (diffSigned < 0 ? 'delta-good' : 'delta-bad')}">${formatSignedCm(diffSigned)}</span>`;
+      document.getElementById('cmpTrendPill').innerHTML =
+        `중립(0.0) 기준: <span class="${trendClass}">${trendText}</span>`;
+      document.getElementById('cmpStatusPill').textContent =
+        `의심 여부: ${statusA} → ${statusB}`;
 
-      box.innerHTML = `
-        <div style="font-size:13px;font-weight:700;color:#0f172a;">
-          ${recA.subject_code || '이름 없음'} (${recA.eval_month || '-'}) VS ${recB.subject_code || '이름 없음'} (${recB.eval_month || '-'})
-        </div>
-        <div class="compare-grid">
-          <div class="cmp-metric">
-            <div class="k">선택 기록 A 거리</div>
-            <div class="v">${formatSignedCm(distA)}</div>
-          </div>
-          <div class="cmp-metric">
-            <div class="k">선택 기록 B 거리</div>
-            <div class="v">${formatSignedCm(distB)}</div>
-          </div>
-          <div class="cmp-metric">
-            <div class="k">부호 포함 차이 (A - B)</div>
-            <div class="v">${formatSignedCm(diffSigned)}</div>
-          </div>
-          <div class="cmp-metric">
-            <div class="k">중립(0.0) 기준 변화</div>
-            <div class="v ${trendClass}">${trendText}</div>
-          </div>
-          <div class="cmp-metric">
-            <div class="k">통증 마커 수 (A / B)</div>
-            <div class="v">⚡ ${painA}개 / ⚡ ${painB}개</div>
-          </div>
-        </div>
-      `;
-      box.classList.add('show');
+      document.getElementById('cmpTitleA').textContent = `${recA.subject_code || '이름 없음'} (${recA.eval_month || '-'})`;
+      document.getElementById('cmpTitleB').textContent = `${recB.subject_code || '이름 없음'} (${recB.eval_month || '-'})`;
+
+      drawFhpScene(cmpCtxA, cmpCanvasA.width, cmpCanvasA.height, {
+        distCm: distA,
+        pxPerCm: Number(recA.px_per_cm) || getPxPerCm(),
+        pains: recA.pains,
+        subjectCode: recA.subject_code || '이름 없음',
+        evalMonth: recA.eval_month || '',
+        useCustomBg: false
+      });
+
+      drawFhpScene(cmpCtxB, cmpCanvasB.width, cmpCanvasB.height, {
+        distCm: distB,
+        pxPerCm: Number(recB.px_per_cm) || getPxPerCm(),
+        pains: recB.pains,
+        subjectCode: recB.subject_code || '이름 없음',
+        evalMonth: recB.eval_month || '',
+        useCustomBg: false
+      });
     }
 
     function applyRecordToEditor(rec) {
@@ -1046,6 +1170,7 @@
         delBtn.addEventListener('click', () => {
           const next = loadRecords().filter((item) => item.id !== rec.id);
           saveRecords(next);
+          if (state.isComparing) renderComparison();
         });
 
         actions.appendChild(loadBtn);
@@ -1076,9 +1201,9 @@
       };
       list.push(newRec);
       saveRecords(list);
-      document.getElementById('compareSelectA').value = String(newRec.id);
       if (list.length > 1) {
-        document.getElementById('compareSelectB').value = String(list[list.length - 2].id);
+        document.getElementById('compareSelectA').value = String(list[list.length - 2].id);
+        document.getElementById('compareSelectB').value = String(newRec.id);
         renderComparison();
       }
     }
