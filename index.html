@@ -144,7 +144,7 @@
 
       <div style="margin-bottom: 8px;">
         <label for="distanceCmInput">수평 거리 입력 (cm) · fhp_ref2 자동 이동</label>
-        <input id="distanceCmInput" class="input-highlight" type="number" step="0.1" min="0" max="15" value="4.3" />
+        <input id="distanceCmInput" class="input-highlight" type="number" step="0.1" min="0" max="15" value="0.6" />
       </div>
 
       <div>
@@ -194,12 +194,17 @@
     const REF_IMAGE_NAME = 'fhp_ref.jpg';
     const REF_IMAGE_2_NAME = 'fhp_ref2.jpg';
 
-    const FIXED_EAR = { x: 419, y: 224 };
-    const SHOULDER_DRAW_Y = 395;
-    const SHOULDER_DRAW_W = 190;
-    const SHOULDER_DRAW_H = 210;
-    const SHOULDER_MARKER_OFFSET_X = 96;
-    const SHOULDER_MARKER_OFFSET_Y = 92;
+    // 2번째 화면 비율에 맞춘 귀구멍 연골 고정 좌표 및 fhp_ref / fhp_ref2 크기·위치
+    const FIXED_EAR = { x: 432, y: 215 };
+    const HEAD_DRAW_SCALE_H = 620; // fhp_ref.jpg가 세로 기준으로 크게 보이도록 설정
+    const HEAD_DRAW_OFFSET_X = -15;
+    const HEAD_DRAW_OFFSET_Y = 0;
+
+    const SHOULDER_DRAW_Y = 398;
+    const SHOULDER_DRAW_W = 210;
+    const SHOULDER_DRAW_H = 215;
+    const SHOULDER_MARKER_OFFSET_X = 104;
+    const SHOULDER_MARKER_OFFSET_Y = 86;
 
     const canvas = document.getElementById('neckCanvas');
     const ctx = canvas.getContext('2d');
@@ -367,15 +372,14 @@
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // 1. 기준 배경 (fhp_ref.jpg 고정, 사용자 업로드 시 교체)
+      // 1. 기준 배경 (fhp_ref.jpg: 2번째 화면 비율로 확대·배치)
       if (state.bgImg) {
         if (!state.isCustomBg) {
-          const topH = 420;
-          const scale = Math.min((canvas.width * 0.62) / state.bgImg.width, topH / state.bgImg.height);
+          const scale = Math.min(canvas.width / state.bgImg.width, HEAD_DRAW_SCALE_H / state.bgImg.height);
           const w = state.bgImg.width * scale;
           const h = state.bgImg.height * scale;
-          const x = 140;
-          const y = 10;
+          const x = (canvas.width - w) / 2 + HEAD_DRAW_OFFSET_X;
+          const y = HEAD_DRAW_OFFSET_Y;
           ctx.drawImage(state.bgImg, x, y, w, h);
         } else {
           const scale = Math.min(canvas.width / state.bgImg.width, canvas.height / state.bgImg.height);
@@ -398,244 +402,3 @@
           SHOULDER_DRAW_W,
           SHOULDER_DRAW_H
         );
-      } else if (!state.isCustomBg) {
-        ctx.save();
-        ctx.strokeStyle = '#94a3b8';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(shoulderDrawX, SHOULDER_DRAW_Y, SHOULDER_DRAW_W, SHOULDER_DRAW_H);
-        ctx.restore();
-      }
-
-      ctx.save();
-      // 수직 점선 (귀 기준 고정, 어깨 기준 이동)
-      ctx.setLineDash([8, 8]);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#2563eb';
-      ctx.beginPath();
-      ctx.moveTo(state.ear.x, 40);
-      ctx.lineTo(state.ear.x, canvas.height - 15);
-      ctx.moveTo(state.shoulder.x, 40);
-      ctx.lineTo(state.shoulder.x, canvas.height - 15);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // 수평 거리 빨간 선
-      ctx.strokeStyle = '#dc2626';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(state.ear.x, state.ear.y);
-      ctx.lineTo(state.shoulder.x, state.ear.y);
-      ctx.stroke();
-
-      // 어깨 중심 점 (이동)
-      ctx.fillStyle = '#2563eb';
-      ctx.beginPath();
-      ctx.arc(state.shoulder.x, state.shoulder.y, 7, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 귀구멍 연골 점 (고정)
-      ctx.fillStyle = '#dc2626';
-      ctx.beginPath();
-      ctx.arc(state.ear.x, state.ear.y, 7, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 거리 배지
-      const midX = (state.ear.x + state.shoulder.x) / 2;
-      ctx.fillStyle = '#1d4ed8';
-      ctx.fillRect(midX - 42, state.ear.y - 36, 84, 26);
-      ctx.fillStyle = '#fff';
-      ctx.font = 'bold 14px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(`${distCm.toFixed(1)} cm`, midX, state.ear.y - 18);
-
-      // 통증 표시 마커
-      ctx.font = '22px sans-serif';
-      state.pains.forEach((p) => ctx.fillText('⚡', p.x - 10, p.y + 8));
-
-      // 좌측 상단 요약 박스
-      const subjectCode = document.getElementById('subjectCode').value.trim() || 'UNASSIGNED';
-      const evalMonth = document.getElementById('evalMonth').value || '';
-      ctx.textAlign = 'left';
-      ctx.fillStyle = 'rgba(255,255,255,0.92)';
-      ctx.fillRect(16, 16, 300, 56);
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.strokeRect(16, 16, 300, 56);
-      ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 13px sans-serif';
-      ctx.fillText(`코드: ${subjectCode} | 월: ${evalMonth}`, 26, 38);
-      ctx.fillText(`전방머리거리(FHP): ${distCm.toFixed(1)} cm`, 26, 59);
-      ctx.restore();
-
-      updateMetricsUI();
-    }
-
-    function getCanvasPoint(e) {
-      const rect = canvas.getBoundingClientRect();
-      return {
-        x: ((e.clientX - rect.left) / rect.width) * canvas.width,
-        y: ((e.clientY - rect.top) / rect.height) * canvas.height
-      };
-    }
-
-    canvas.addEventListener('pointerdown', (e) => {
-      if (state.mode !== 'pain') return;
-      const pt = getCanvasPoint(e);
-      state.pains.push(pt);
-      render();
-    });
-
-    document.querySelectorAll('.mode-bar button[data-mode]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const isActive = btn.classList.contains('active');
-        document.querySelectorAll('.mode-bar button[data-mode]').forEach((b) => b.classList.remove('active'));
-        if (!isActive) {
-          btn.classList.add('active');
-          state.mode = btn.dataset.mode;
-        } else {
-          state.mode = 'view';
-        }
-      });
-    });
-
-    document.getElementById('resetBgBtn').addEventListener('click', () => {
-      document.getElementById('bgUpload').value = '';
-      state.isCustomBg = false;
-      if (state.defaultBgImg) {
-        state.bgImg = state.defaultBgImg;
-        setBgStatus(`${REF_IMAGE_NAME} + ${REF_IMAGE_2_NAME}`);
-        render();
-      } else {
-        loadDefaultBackgrounds();
-      }
-    });
-
-    document.getElementById('clearMarksBtn').addEventListener('click', () => {
-      state.pains = [];
-      render();
-    });
-
-    document.getElementById('bgUpload').addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          state.bgImg = img;
-          state.isCustomBg = true;
-          setBgStatus(`업로드: ${file.name}`);
-          render();
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    });
-
-    ['distanceCmInput', 'pxPerCm', 'thresholdCm', 'subjectCode', 'evalMonth'].forEach((id) => {
-      document.getElementById(id).addEventListener('input', render);
-    });
-
-    function loadRecords() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
-      catch { return []; }
-    }
-
-    function saveRecords(list) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-      renderRecords();
-    }
-
-    function renderRecords() {
-      const list = loadRecords();
-      const box = document.getElementById('recordList');
-      box.innerHTML = '';
-      list.slice().reverse().forEach((rec) => {
-        const row = document.createElement('div');
-        row.className = 'rec-item';
-
-        const info = document.createElement('span');
-        info.innerHTML = `<strong>${rec.subject_code}</strong> · ${rec.eval_month} · ${rec.distance_cm.toFixed(1)} cm`;
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.textContent = '삭제';
-        delBtn.addEventListener('click', () => {
-          const next = loadRecords().filter((item) => item.id !== rec.id);
-          saveRecords(next);
-        });
-
-        row.appendChild(info);
-        row.appendChild(delBtn);
-        box.appendChild(row);
-      });
-    }
-
-    document.getElementById('saveRecordBtn').addEventListener('click', () => {
-      const subjectCode = document.getElementById('subjectCode').value.trim() || 'UNASSIGNED';
-      const evalMonth = document.getElementById('evalMonth').value || '';
-      const distCm = getInputDistanceCm();
-      const list = loadRecords();
-      list.push({
-        id: Date.now(),
-        subject_code: subjectCode,
-        eval_month: evalMonth,
-        distance_cm: distCm,
-        shoulder: state.shoulder,
-        ear: state.ear,
-        pains: state.pains
-      });
-      saveRecords(list);
-    });
-
-    document.getElementById('exportImgBtn').addEventListener('click', () => {
-      const link = document.createElement('a');
-      const subjectCode = document.getElementById('subjectCode').value.trim() || 'UNASSIGNED';
-      link.download = `torti-eval_${subjectCode}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-    });
-
-    document.getElementById('exportJsonBtn').addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(loadRecords(), null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.download = 'torti-eval-backup.json';
-      link.href = url;
-      link.click();
-      URL.revokeObjectURL(url);
-    });
-
-    document.getElementById('importJsonBtn').addEventListener('click', () => {
-      document.getElementById('importJsonInput').click();
-    });
-
-    document.getElementById('importJsonInput').addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          if (Array.isArray(parsed)) {
-            saveRecords(parsed);
-          }
-        } catch {
-          alert('JSON 파일 형식이 올바르지 않습니다.');
-        }
-      };
-      reader.readAsText(file);
-    });
-
-    renderRecords();
-    loadDefaultBackgrounds();
-
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
-          console.error('SW 등록 실패:', err);
-        });
-      });
-    }
-  </script>
-</body>
-</html>
