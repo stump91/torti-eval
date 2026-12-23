@@ -194,9 +194,8 @@
     const STORAGE_KEY = 'torti_eval_records_v1';
     const REF_IMAGE_NAME = 'fhp_ref.jpg';
 
-    // 기본 도면(fhp_ref.jpg) 내 상단(머리·목)과 하단(견갑골-상완골)을 나누는 Y 비율 (0~1)
-    const SPLIT_RATIO_Y = 0.62;
-    // 기본 도면 상의 고정된 귀구멍 연골 및 초기 어깨 중심 좌표 (900x620 캔버스 기준)
+    // 머리·목 하단 잔선이 아래 견갑골-상완골 영역에 딸려오지 않도록 분리 비율 상향
+    const SPLIT_RATIO_Y = 0.71;
     const FIXED_EAR = { x: 419, y: 224 };
     const BASE_SHOULDER_Y = 472;
 
@@ -300,11 +299,9 @@
       ctx.save();
       ctx.strokeStyle = '#94a3b8';
       ctx.lineWidth = 2;
-      // 상단 머리·목 가이드 (고정)
       ctx.beginPath();
       ctx.arc(state.ear.x, 190, 85, Math.PI * 0.75, Math.PI * 2.15);
       ctx.stroke();
-      // 하단 어깨 가이드 (수평 거리만큼 이동)
       ctx.beginPath();
       ctx.arc(state.ear.x + offsetPx, BASE_SHOULDER_Y, 34, 0, Math.PI * 2);
       ctx.stroke();
@@ -328,27 +325,49 @@
         const y = (canvas.height - h) / 2;
 
         if (!state.isCustomBg) {
-          // 기본 도면: 상단(머리·목) 고정 + 하단(견갑골-상완골)만 수평 이동
           const splitSrcY = Math.round(state.bgImg.height * SPLIT_RATIO_Y);
-          const splitDstY = y + h * SPLIT_RATIO_Y;
-          const bottomDstH = h - h * SPLIT_RATIO_Y;
+          const topDstH = h * SPLIT_RATIO_Y;
+          const splitDstY = y + topDstH;
+          const bottomSrcH = state.bgImg.height - splitSrcY;
+          const bottomDstH = Math.min(h - topDstH, canvas.height - splitDstY - 12);
 
-          // 상단 고정 영역
+          // 1. 상단 고정 영역 (머리·목)
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, 0, canvas.width, splitDstY);
+          ctx.clip();
           ctx.drawImage(
             state.bgImg,
             0, 0, state.bgImg.width, splitSrcY,
-            x, y, w, h * SPLIT_RATIO_Y
+            x, y, w, topDstH
           );
+          ctx.restore();
 
-          // 하단 견갑골-상완골 영역 (수평 거리만큼 우측 이동)
-          // 기본 도면 이미지 내 어깨 중심을 귀 X와 맞춘 뒤 offsetPx만큼 이동
+          // 2. 하단 이동 영역 전용 클리핑 박스 (캔버스 하단·좌우 잘림 방지)
+          const bottomBoxTop = splitDstY;
+          const bottomBoxH = Math.max(0, canvas.height - bottomBoxTop - 10);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(10, bottomBoxTop, canvas.width - 20, bottomBoxH);
+          ctx.clip();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(10, bottomBoxTop, canvas.width - 20, bottomBoxH);
+
+          // 견갑골-상완골만 수평 이동
+          const drawW = w * 0.72;
+          const drawH = Math.min(bottomDstH, bottomBoxH);
+          const drawX = Math.min(
+            canvas.width - drawW - 16,
+            Math.max(16, x + offsetPx - 40)
+          );
           ctx.drawImage(
             state.bgImg,
-            0, splitSrcY, state.bgImg.width, state.bgImg.height - splitSrcY,
-            x + offsetPx - 120, splitDstY, w, bottomDstH
+            Math.round(state.bgImg.width * 0.25), splitSrcY,
+            Math.round(state.bgImg.width * 0.75), bottomSrcH,
+            drawX, bottomBoxTop, drawW, drawH
           );
+          ctx.restore();
         } else {
-          // 사용자가 직접 업로드한 사진은 전체 고정
           ctx.drawImage(state.bgImg, x, y, w, h);
         }
       } else {
