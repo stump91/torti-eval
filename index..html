@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>거북목 평가 기록 앱 · torti-eval</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --line: #dbe2ea;
+      --text: #16202a;
+      --muted: #5c6b7a;
+      --accent: #1d4ed8;
+      --danger: #dc2626;
+      --ok: #0f766e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 900px) {
+      .wrap { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    h1 { font-size: 18px; margin: 0 0 4px; }
+    .sub-path { font-size: 11px; color: var(--muted); margin-bottom: 12px; }
+    h2 { font-size: 14px; margin: 14px 0 8px; color: var(--muted); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, button {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-size: 13px;
+      background: #fff;
+      color: var(--text);
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.warn { background: #fef2f2; color: var(--danger); border-color: #fecaca; }
+    .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+    .badge.alert { background: #fee2e2; color: var(--danger); }
+    .badge.normal { background: #ccfbf1; color: var(--ok); }
+    .canvas-box { display: flex; flex-direction: column; gap: 10px; }
+    canvas {
+      width: 100%;
+      height: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+      touch-action: none;
+    }
+    .mode-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mode-bar button { width: auto; padding: 6px 10px; font-size: 12px; }
+    .mode-bar button.active { background: var(--text); color: #fff; border-color: var(--text); }
+    .records { max-height: 220px; overflow: auto; border-top: 1px solid var(--line); margin-top: 10px; }
+    .rec-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 4px;
+      border-bottom: 1px solid #eef2f6;
+      font-size: 12px;
+      gap: 6px;
+    }
+    .rec-item button { width: auto; padding: 4px 8px; font-size: 11px; }
+    .hint { font-size: 12px; color: var(--muted); line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="card">
+      <h1>거북목 평가 기록</h1>
+      <div class="sub-path" id="subPathLabel">경로: /torti-eval/</div>
+      <div class="row">
+        <div>
+          <label for="subjectCode">대상자 코드 (실명 금지)</label>
+          <input id="subjectCode" placeholder="예: BSJ-26-001" />
+        </div>
+        <div>
+          <label for="evalMonth">평가 월</label>
+          <input id="evalMonth" type="month" value="2026-12" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="pxPerCm">보정 기준 (px / cm)</label>
+          <input id="pxPerCm" type="number" step="0.5" min="5" value="28" />
+        </div>
+        <div>
+          <label for="thresholdCm">거북목 기준 (cm)</label>
+          <input id="thresholdCm" type="number" step="0.1" value="2.5" />
+        </div>
+      </div>
+
+      <div>
+        <label for="bgUpload">측면 사진 교체 (기본: fhp_ref.jpg)</label>
+        <input id="bgUpload" type="file" accept="image/*" />
+      </div>
+
+      <h2>측정 결과</h2>
+      <div class="hint">
+        어깨 기준 X: <strong id="shoulderXText">-</strong> ·
+        귀 기준 X: <strong id="earXText">-</strong><br />
+        수평 거리: <strong id="distCmText">0.0 cm</strong><br />
+        배경 상태: <strong id="bgStatusText">기본 도면 확인 중...</strong>
+      </div>
+      <div id="statusBadge" class="badge normal">기준 이내 (≤ 2.5 cm)</div>
+
+      <div class="btns">
+        <button class="primary" id="saveRecordBtn">기록 저장</button>
+        <button id="exportImgBtn">이미지로 저장</button>
+        <button id="exportJsonBtn">JSON 백업</button>
+        <button id="importJsonBtn">JSON 복원</button>
+      </div>
+      <input id="importJsonInput" type="file" accept="application/json" hidden />
+
+      <div class="records" id="recordList"></div>
+    </section>
+
+    <section class="card canvas-box">
+      <div class="mode-bar">
+        <button class="active" data-mode="shoulder">1. 어깨 중심 찍기</button>
+        <button data-mode="ear">2. 귀구멍 연골 찍기</button>
+        <button data-mode="pain">3. 통증 표시(⚡)</button>
+        <button id="resetBgBtn">기본 도면 복귀</button>
+        <button class="warn" id="clearMarksBtn">마커 초기화</button>
+      </div>
+      <canvas id="neckCanvas" width="900" height="620"></canvas>
+      <div class="hint">
+        어깨관절 중심부에서 귀구멍 앞쪽 연골까지의 수평 거리가 2.5cm를 넘어서면 거북목 경향으로 표시합니다.
+        모든 기록은 현재 기기의 브라우저 저장소(localStorage, 키: torti_eval_records_v1)에만 보관됩니다.
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const APP_BASE_PATH = '/torti-eval/';
+    const STORAGE_KEY = 'torti_eval_records_v1';
+    const REF_IMAGE_NAME = 'fhp_ref.jpg';
+
+    const canvas = document.getElementById('neckCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const state = {
+      mode: 'shoulder',
+      shoulder: { x: 360, y: 430 },
+      ear: { x: 444, y: 310 },
+      pains: [],
+      bgImg: null,
+      defaultBgImg: null
+    };
+
+    function getBaseUrl() {
+      const { origin, pathname } = window.location;
+      if (pathname.startsWith(APP_BASE_PATH)) {
+        return `${origin}${APP_BASE_PATH}`; } const dir = pathname.endsWith('/') ? pathname : pathname.slice(0, pathname.lastIndexOf('/') + 1); return `${origin}${dir \vert{}\vert{} '/'}`; }  document.getElementById('subPathLabel').textContent = `경로: ${window.location.pathname.startsWith(APP_BASE_PATH) ? APP_BASE_PATH : window.location.pathname}`;
+
+    function setBgStatus(text) {
+      document.getElementById('bgStatusText').textContent = text;
+    }
+
+    function loadDefaultBackground() {
+      const candidates = [
+        `${getBaseUrl()}${REF_IMAGE_NAME}`,
+        `./${REF_IMAGE_NAME}` ];  function tryLoad(idx) { if (idx >= candidates.length) { state.defaultBgImg = null; state.bgImg = null; setBgStatus('기본 가이드 (fhp_ref.jpg 미확인)'); render(); return; } const img = new Image(); img.onload = () => { state.defaultBgImg = img; state.bgImg = img; setBgStatus(`${REF_IMAGE_NAME} (기본 도면)`);
+          render();
+        };
+        img.onerror = () => tryLoad(idx + 1);
+        img.src = candidates[idx];
+      }
+
+      tryLoad(0);
+    }
+
+    function getDistanceCm() {
+      const pxPerCm = Math.max(1, Number(document.getElementById('pxPerCm').value) || 28);
+      const dx = Math.abs(state.ear.x - state.shoulder.x);
+      return Number((dx / pxPerCm).toFixed(1));
+    }
+
+    function updateMetricsUI() {
+      const distCm = getDistanceCm();
+      const threshold = Number(document.getElementById('thresholdCm').value) || 2.5;
+      const isAlert = distCm > threshold;
+
+      document.getElementById('shoulderXText').textContent = Math.round(state.shoulder.x);
+      document.getElementById('earXText').textContent = Math.round(state.ear.x);
+      document.getElementById('distCmText').textContent = `${distCm.toFixed(1)} cm`;  const badge = document.getElementById('statusBadge'); badge.textContent = isAlert ? `거북목 의심 (> ${threshold.toFixed(1)} cm)`
+        : `기준 이내 (≤ ${threshold.toFixed(1)} cm)`; badge.className = `badge ${isAlert ? 'alert' : 'normal'}`;
+    }
+
+    function drawGuideSkeleton() {
+      ctx.save();
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(430, 260, 95, Math.PI * 0.75, Math.PI * 2.15);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(350, 355);
+      ctx.lineTo(310, 560);
+      ctx.moveTo(490, 355);
+      ctx.lineTo(540, 560);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (state.bgImg) {
+        const scale = Math.min(canvas.width / state.bgImg.width, canvas.height / state.bgImg.height);
+        const w = state.bgImg.width * scale;
+        const h = state.bgImg.height * scale;
+        const x = (canvas.width - w) / 2;
+        const y = (canvas.height - h) / 2;
+        ctx.drawImage(state.bgImg, x, y, w, h);
+      } else {
+        drawGuideSkeleton();
+      }
+
+      ctx.save();
+      ctx.setLineDash([8, 8]);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#2563eb';
+      ctx.beginPath();
+      ctx.moveTo(state.shoulder.x, 40);
+      ctx.lineTo(state.shoulder.x, canvas.height - 30);
+      ctx.moveTo(state.ear.x, 40);
+      ctx.lineTo(state.ear.x, canvas.height - 30);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(state.shoulder.x, state.ear.y);
+      ctx.lineTo(state.ear.x, state.ear.y);
+      ctx.stroke();
+
+      ctx.fillStyle = '#2563eb';
+      ctx.beginPath();
+      ctx.arc(state.shoulder.x, state.shoulder.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(state.ear.x, state.ear.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      const distCm = getDistanceCm();
+      const midX = (state.shoulder.x + state.ear.x) / 2;
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(midX - 42, state.ear.y - 36, 84, 26);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${distCm.toFixed(1)} cm`, midX, state.ear.y - 18);  ctx.font = '22px sans-serif'; state.pains.forEach((p) => ctx.fillText('⚡', p.x - 10, p.y + 8));  const subjectCode = document.getElementById('subjectCode').value.trim() \vert{}\vert{} 'UNASSIGNED'; const evalMonth = document.getElementById('evalMonth').value \vert{}\vert{} ''; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fillRect(16, 16, 300, 56); ctx.strokeStyle = '#cbd5e1'; ctx.strokeRect(16, 16, 300, 56); ctx.fillStyle = '#0f172a'; ctx.font = 'bold 13px sans-serif'; ctx.fillText(`코드: ${subjectCode} | 월: ${evalMonth}`, 26, 38); ctx.fillText(`전방머리거리(FHP): ${distCm.toFixed(1)} cm`, 26, 59);
+      ctx.restore();
+
+      updateMetricsUI();
+    }
+
+    function getCanvasPoint(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((e.clientY - rect.top) / rect.height) * canvas.height
+      };
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      const pt = getCanvasPoint(e);
+      if (state.mode === 'shoulder') state.shoulder = pt;
+      else if (state.mode === 'ear') state.ear = pt;
+      else if (state.mode === 'pain') state.pains.push(pt);
+      render();
+    });
+
+    document.querySelectorAll('.mode-bar button[data-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-bar button[data-mode]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.mode = btn.dataset.mode;
+      });
+    });
+
+    document.getElementById('resetBgBtn').addEventListener('click', () => {
+      document.getElementById('bgUpload').value = '';
+      if (state.defaultBgImg) {
+        state.bgImg = state.defaultBgImg;
+        setBgStatus(`${REF_IMAGE_NAME} (기본 도면)`); render(); } else { loadDefaultBackground(); } });  document.getElementById('clearMarksBtn').addEventListener('click', () => { state.pains = []; render(); });  document.getElementById('bgUpload').addEventListener('change', (e) => { const file = e.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { const img = new Image(); img.onload = () => { state.bgImg = img; setBgStatus(`업로드: ${file.name}`);
+          render();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    ['pxPerCm', 'thresholdCm', 'subjectCode', 'evalMonth'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', render);
+    });
+
+    function loadRecords() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+      catch { return []; }
+    }
+
+    function saveRecords(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      renderRecords();
+    }
+
+    function renderRecords() {
+      const list = loadRecords();
+      const box = document.getElementById('recordList');
+      box.innerHTML = '';
+      list.slice().reverse().forEach((rec) => {
+        const row = document.createElement('div');
+        row.className = 'rec-item';
+        row.innerHTML = `<span><strong>${rec.subject_code}</strong> ·${rec.eval
