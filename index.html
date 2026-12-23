@@ -194,9 +194,8 @@
     const REF_IMAGE_NAME = 'fhp_ref.jpg';
     const REF_IMAGE_2_NAME = 'fhp_ref2.jpg';
 
-    // 2번째 화면 비율에 맞춘 귀구멍 연골 고정 좌표 및 fhp_ref / fhp_ref2 크기·위치
     const FIXED_EAR = { x: 432, y: 215 };
-    const HEAD_DRAW_SCALE_H = 620; // fhp_ref.jpg가 세로 기준으로 크게 보이도록 설정
+    const HEAD_DRAW_SCALE_H = 620;
     const HEAD_DRAW_OFFSET_X = -15;
     const HEAD_DRAW_OFFSET_Y = 0;
 
@@ -217,8 +216,10 @@
       bgImg: null,
       defaultBgImg: null,
       shoulderImg: null,
-      shoulderTransparentCanvas: null,
-      isCustomBg: false
+      shoulderDrawSource: null,
+      isCustomBg: false,
+      ref1Loaded: false,
+      ref2Loaded: false
     };
 
     function getBaseUrl() {
@@ -237,31 +238,48 @@
       document.getElementById('bgStatusText').textContent = text;
     }
 
-    function createTransparentShoulderCanvas(img) {
-      const off = document.createElement('canvas');
-      off.width = img.width;
-      off.height = img.height;
-      const octx = off.getContext('2d');
-      octx.drawImage(img, 0, 0);
-      const imageData = octx.getImageData(0, 0, off.width, off.height);
-      const data = imageData.data;
-      for (let i = 0; i < data.length; i += 4) {
-        const r = data[i];
-        const g = data[i + 1];
-        const b = data[i + 2];
-        if (r > 235 && g > 235 && b > 235) {
-          data[i + 3] = 0;
-        }
+    function updateBgStatusLabel() {
+      if (state.isCustomBg) return;
+      if (state.ref1Loaded && state.ref2Loaded) {
+        setBgStatus(`${REF_IMAGE_NAME} + ${REF_IMAGE_2_NAME}`);
+      } else if (state.ref1Loaded) {
+        setBgStatus(`${REF_IMAGE_NAME} (${REF_IMAGE_2_NAME} 미확인)`);
+      } else if (state.ref2Loaded) {
+        setBgStatus(`${REF_IMAGE_NAME} 미확인 · ${REF_IMAGE_2_NAME}`);
+      } else {
+        setBgStatus('기본 가이드 (도면 미확인)');
       }
-      octx.putImageData(imageData, 0, 0);
-      return off;
+    }
+
+    function createTransparentShoulderSource(img) {
+      try {
+        const off = document.createElement('canvas');
+        off.width = img.width || 1;
+        off.height = img.height || 1;
+        const octx = off.getContext('2d');
+        octx.drawImage(img, 0, 0);
+        const imageData = octx.getImageData(0, 0, off.width, off.height);
+        const data = imageData.data;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i] > 235 && data[i + 1] > 235 && data[i + 2] > 235) {
+            data[i + 3] = 0;
+          }
+        }
+        octx.putImageData(imageData, 0, 0);
+        return off;
+      } catch {
+        return img;
+      }
     }
 
     function loadImageWithCandidates(fileName, onSuccess, onFail) {
-      const candidates = [
-        `${getBaseUrl()}${fileName}`,
-        `./${fileName}`
-      ];
+      const base = getBaseUrl();
+      const candidates = Array.from(new Set([
+        `${base}${fileName}`,
+        `./${fileName}`,
+        fileName
+      ]));
+
       function tryLoad(idx) {
         if (idx >= candidates.length) {
           if (onFail) onFail();
@@ -281,15 +299,15 @@
         (img) => {
           state.defaultBgImg = img;
           state.bgImg = img;
-          state.isCustomBg = false;
-          setBgStatus(`${REF_IMAGE_NAME} + ${REF_IMAGE_2_NAME}`);
+          state.ref1Loaded = true;
+          updateBgStatusLabel();
           render();
         },
         () => {
           state.defaultBgImg = null;
           state.bgImg = null;
-          state.isCustomBg = false;
-          setBgStatus(`기본 가이드 (${REF_IMAGE_NAME} 미확인)`);
+          state.ref1Loaded = false;
+          updateBgStatusLabel();
           render();
         }
       );
@@ -298,12 +316,16 @@
         REF_IMAGE_2_NAME,
         (img) => {
           state.shoulderImg = img;
-          state.shoulderTransparentCanvas = createTransparentShoulderCanvas(img);
+          state.shoulderDrawSource = createTransparentShoulderSource(img);
+          state.ref2Loaded = true;
+          updateBgStatusLabel();
           render();
         },
         () => {
           state.shoulderImg = null;
-          state.shoulderTransparentCanvas = null;
+          state.shoulderDrawSource = null;
+          state.ref2Loaded = false;
+          updateBgStatusLabel();
           render();
         }
       );
@@ -372,19 +394,18 @@
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // 1. 기준 배경 (fhp_ref.jpg: 2번째 화면 비율로 확대·배치)
-      if (state.bgImg) {
+      if (state.bgImg && state.bgImg.naturalWidth > 0) {
         if (!state.isCustomBg) {
-          const scale = Math.min(canvas.width / state.bgImg.width, HEAD_DRAW_SCALE_H / state.bgImg.height);
-          const w = state.bgImg.width * scale;
-          const h = state.bgImg.height * scale;
+          const scale = Math.min(canvas.width / state.bgImg.naturalWidth, HEAD_DRAW_SCALE_H / state.bgImg.naturalHeight);
+          const w = state.bgImg.naturalWidth * scale;
+          const h = state.bgImg.naturalHeight * scale;
           const x = (canvas.width - w) / 2 + HEAD_DRAW_OFFSET_X;
           const y = HEAD_DRAW_OFFSET_Y;
           ctx.drawImage(state.bgImg, x, y, w, h);
         } else {
-          const scale = Math.min(canvas.width / state.bgImg.width, canvas.height / state.bgImg.height);
-          const w = state.bgImg.width * scale;
-          const h = state.bgImg.height * scale;
+          const scale = Math.min(canvas.width / state.bgImg.naturalWidth, canvas.height / state.bgImg.naturalHeight);
+          const w = state.bgImg.naturalWidth * scale;
+          const h = state.bgImg.naturalHeight * scale;
           const x = (canvas.width - w) / 2;
           const y = (canvas.height - h) / 2;
           ctx.drawImage(state.bgImg, x, y, w, h);
@@ -393,12 +414,248 @@
         drawGuideSkeleton();
       }
 
-      // 2. 이동 도면 (fhp_ref2.jpg 하단 분리 배치)
-      if (!state.isCustomBg && state.shoulderTransparentCanvas) {
+      if (!state.isCustomBg && state.shoulderDrawSource) {
         ctx.drawImage(
-          state.shoulderTransparentCanvas,
+          state.shoulderDrawSource,
           shoulderDrawX,
           SHOULDER_DRAW_Y,
           SHOULDER_DRAW_W,
           SHOULDER_DRAW_H
         );
+      } else if (!state.isCustomBg) {
+        ctx.save();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(shoulderDrawX, SHOULDER_DRAW_Y, SHOULDER_DRAW_W, SHOULDER_DRAW_H);
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.setLineDash([8, 8]);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#2563eb';
+      ctx.beginPath();
+      ctx.moveTo(state.ear.x, 30);
+      ctx.lineTo(state.ear.x, canvas.height - 15);
+      ctx.moveTo(state.shoulder.x, 30);
+      ctx.lineTo(state.shoulder.x, canvas.height - 15);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(state.ear.x, state.ear.y);
+      ctx.lineTo(state.shoulder.x, state.ear.y);
+      ctx.stroke();
+
+      ctx.fillStyle = '#2563eb';
+      ctx.beginPath();
+      ctx.arc(state.shoulder.x, state.shoulder.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(state.ear.x, state.ear.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      const midX = (state.ear.x + state.shoulder.x) / 2;
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(midX - 42, state.ear.y - 36, 84, 26);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${distCm.toFixed(1)} cm`, midX, state.ear.y - 18);
+
+      ctx.font = '22px sans-serif';
+      state.pains.forEach((p) => ctx.fillText('⚡', p.x - 10, p.y + 8));
+
+      const subjectCode = document.getElementById('subjectCode').value.trim() || 'UNASSIGNED';
+      const evalMonth = document.getElementById('evalMonth').value || '';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.fillRect(16, 16, 300, 56);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.strokeRect(16, 16, 300, 56);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillText(`코드: ${subjectCode} | 월: ${evalMonth}`, 26, 38);
+      ctx.fillText(`전방머리거리(FHP): ${distCm.toFixed(1)} cm`, 26, 59);
+      ctx.restore();
+
+      updateMetricsUI();
+    }
+
+    function getCanvasPoint(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((e.clientY - rect.top) / rect.height) * canvas.height
+      };
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (state.mode !== 'pain') return;
+      const pt = getCanvasPoint(e);
+      state.pains.push(pt);
+      render();
+    });
+
+    document.querySelectorAll('.mode-bar button[data-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const isActive = btn.classList.contains('active');
+        document.querySelectorAll('.mode-bar button[data-mode]').forEach((b) => b.classList.remove('active'));
+        if (!isActive) {
+          btn.classList.add('active');
+          state.mode = btn.dataset.mode;
+        } else {
+          state.mode = 'view';
+        }
+      });
+    });
+
+    document.getElementById('resetBgBtn').addEventListener('click', () => {
+      document.getElementById('bgUpload').value = '';
+      state.isCustomBg = false;
+      if (state.defaultBgImg) {
+        state.bgImg = state.defaultBgImg;
+        updateBgStatusLabel();
+        render();
+      } else {
+        loadDefaultBackgrounds();
+      }
+    });
+
+    document.getElementById('clearMarksBtn').addEventListener('click', () => {
+      state.pains = [];
+      render();
+    });
+
+    document.getElementById('bgUpload').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          state.bgImg = img;
+          state.isCustomBg = true;
+          setBgStatus(`업로드: ${file.name}`);
+          render();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    ['distanceCmInput', 'pxPerCm', 'thresholdCm', 'subjectCode', 'evalMonth'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', render);
+    });
+
+    function loadRecords() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+      catch { return []; }
+    }
+
+    function saveRecords(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      renderRecords();
+    }
+
+    function renderRecords() {
+      const list = loadRecords();
+      const box = document.getElementById('recordList');
+      box.innerHTML = '';
+      list.slice().reverse().forEach((rec) => {
+        const row = document.createElement('div');
+        row.className = 'rec-item';
+
+        const info = document.createElement('span');
+        info.innerHTML = `<strong>${rec.subject_code}</strong> · ${rec.eval_month} · ${rec.distance_cm.toFixed(1)} cm`;
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.textContent = '삭제';
+        delBtn.addEventListener('click', () => {
+          const next = loadRecords().filter((item) => item.id !== rec.id);
+          saveRecords(next);
+        });
+
+        row.appendChild(info);
+        row.appendChild(delBtn);
+        box.appendChild(row);
+      });
+    }
+
+    document.getElementById('saveRecordBtn').addEventListener('click', () => {
+      const subjectCode = document.getElementById('subjectCode').value.trim() || 'UNASSIGNED';
+      const evalMonth = document.getElementById('evalMonth').value || '';
+      const distCm = getInputDistanceCm();
+      const list = loadRecords();
+      list.push({
+        id: Date.now(),
+        subject_code: subjectCode,
+        eval_month: evalMonth,
+        distance_cm: distCm,
+        shoulder: state.shoulder,
+        ear: state.ear,
+        pains: state.pains
+      });
+      saveRecords(list);
+    });
+
+    document.getElementById('exportImgBtn').addEventListener('click', () => {
+      const link = document.createElement('a');
+      const subjectCode = document.getElementById('subjectCode').value.trim() || 'UNASSIGNED';
+      link.download = `torti-eval_${subjectCode}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    });
+
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(loadRecords(), null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download = 'torti-eval-backup.json';
+      link.href = url;
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('importJsonBtn').addEventListener('click', () => {
+      document.getElementById('importJsonInput').click();
+    });
+
+    document.getElementById('importJsonInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (Array.isArray(parsed)) {
+            saveRecords(parsed);
+          }
+        } catch {
+          alert('JSON 파일 형식이 올바르지 않습니다.');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    renderRecords();
+    render();
+    loadDefaultBackgrounds();
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', async () => {
+        try {
+          await navigator.serviceWorker.register('./sw.js', { scope: './' });
+        } catch {
+          await navigator.serviceWorker.register('./sw.js.js', { scope: './' }).catch(() => {});
+        }
+      });
+    }
+  </script>
+</body>
+</html>
