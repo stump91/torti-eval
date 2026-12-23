@@ -107,11 +107,95 @@
     }
     .rec-item button { width: auto; padding: 4px 8px; font-size: 11px; }
     .hint { font-size: 12px; color: var(--muted); line-height: 1.45; }
-    .input-highlight {
-      border-color: var(--accent);
-      background: #eff6ff;
+
+    /* 전굴검사 스타일 수평거리 슬라이더 */
+    .slider-card {
+      border: 1px solid #bfdbfe;
+      background: #f8fbff;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .slider-head label {
+      margin: 0;
       font-weight: 700;
+      color: var(--text);
+    }
+    .slider-value {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #dbeafe;
       color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .slider-row {
+      display: grid;
+      grid-template-columns: 34px 1fr 34px;
+      align-items: center;
+      gap: 8px;
+    }
+    .slider-bound {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-align: center;
+    }
+    input[type="range"].distance-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      padding: 0;
+      border: none;
+      border-radius: 999px;
+      background: #dbe2ea;
+      cursor: pointer;
+    }
+    input[type="range"].distance-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid #fff;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+      cursor: pointer;
+    }
+    input[type="range"].distance-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid #fff;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+      cursor: pointer;
+    }
+    .slider-sub {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .reset-zero-btn {
+      width: auto;
+      padding: 2px 8px;
+      font-size: 11px;
+      border-radius: 6px;
+      background: #fff;
+      color: var(--muted);
     }
   </style>
 </head>
@@ -142,9 +226,28 @@
         </div>
       </div>
 
-      <div style="margin-bottom: 8px;">
-        <label for="distanceCmInput">수평 거리 입력 (cm) · fhp_ref2 자동 이동</label>
-        <input id="distanceCmInput" class="input-highlight" type="number" step="0.1" min="0" max="15" value="0.6" />
+      <div class="slider-card">
+        <div class="slider-head">
+          <label for="distanceCmSlider">수평 거리 이동 (cm) · fhp_ref2</label>
+          <span class="slider-value" id="distanceSliderValue">+0.6 cm</span>
+        </div>
+        <div class="slider-row">
+          <span class="slider-bound">-3</span>
+          <input
+            id="distanceCmSlider"
+            class="distance-slider"
+            type="range"
+            min="-3"
+            max="7"
+            step="0.1"
+            value="0.6"
+          />
+          <span class="slider-bound">+7</span>
+        </div>
+        <div class="slider-sub">
+          <span>범위: -3.0 ~ +7.0 cm (0.1 단위)</span>
+          <button id="zeroDistanceBtn" class="reset-zero-btn" type="button">0.0 초기화</button>
+        </div>
       </div>
 
       <div>
@@ -156,7 +259,7 @@
       <div class="hint">
         귀 기준 X (고정): <strong id="earXText">-</strong> ·
         어깨 기준 X (이동): <strong id="shoulderXText">-</strong><br />
-        수평 거리: <strong id="distCmText">0.0 cm</strong><br />
+        수평 거리: <strong id="distCmText">+0.6 cm</strong><br />
         배경 상태: <strong id="bgStatusText">기본 도면 확인 중...</strong>
       </div>
       <div id="statusBadge" class="badge normal">기준 이내 (≤ 2.5 cm)</div>
@@ -182,7 +285,7 @@
       <canvas id="neckCanvas" width="900" height="620"></canvas>
       <div class="hint">
         <strong>fhp_ref.jpg</strong>(머리·목)와 귀구멍 연골 기준선은 고정되며,
-        <strong>fhp_ref2.jpg</strong>(견갑골-상완골)만 하단 구역에서 입력한 수평 거리만큼 이동해 겹침 없이 표시됩니다.
+        <strong>fhp_ref2.jpg</strong>(견갑골-상완골)만 슬라이더(-3 ~ +7 cm)에 맞춰 이동해 겹침 없이 표시됩니다.
         모든 기록은 현재 기기의 브라우저 저장소(localStorage, 키: torti_eval_records_v1)에만 보관됩니다.
       </div>
     </section>
@@ -193,6 +296,9 @@
     const STORAGE_KEY = 'torti_eval_records_v1';
     const REF_IMAGE_NAME = 'fhp_ref.jpg';
     const REF_IMAGE_2_NAME = 'fhp_ref2.jpg';
+
+    const DIST_MIN = -3;
+    const DIST_MAX = 7;
 
     const FIXED_EAR = { x: 432, y: 215 };
     const HEAD_DRAW_SCALE_H = 620;
@@ -207,6 +313,7 @@
 
     const canvas = document.getElementById('neckCanvas');
     const ctx = canvas.getContext('2d');
+    const distanceSlider = document.getElementById('distanceCmSlider');
 
     const state = {
       mode: 'view',
@@ -335,10 +442,28 @@
       return Math.max(1, Number(document.getElementById('pxPerCm').value) || 28);
     }
 
+    function clampDistanceCm(val) {
+      const num = Number(val);
+      if (Number.isNaN(num)) return 0;
+      const clamped = Math.min(DIST_MAX, Math.max(DIST_MIN, num));
+      return Number(clamped.toFixed(1));
+    }
+
+    function formatSignedCm(val) {
+      const fixed = Number(val).toFixed(1);
+      return `${val > 0 ? '+' : ''}${fixed} cm`;
+    }
+
     function getInputDistanceCm() {
-      const val = Number(document.getElementById('distanceCmInput').value);
-      if (Number.isNaN(val) || val < 0) return 0;
-      return Number(val.toFixed(1));
+      return clampDistanceCm(distanceSlider.value);
+    }
+
+    function updateSliderTrackFill() {
+      const val = getInputDistanceCm();
+      const pct = ((val - DIST_MIN) / (DIST_MAX - DIST_MIN)) * 100;
+      distanceSlider.style.background =
+        `linear-gradient(to right, var(--accent) 0%, var(--accent) ${pct}%, #dbe2ea ${pct}%, #dbe2ea 100%)`;
+      document.getElementById('distanceSliderValue').textContent = formatSignedCm(val);
     }
 
     function getShoulderDrawX() {
@@ -362,16 +487,16 @@
     function updateMetricsUI() {
       const distCm = getInputDistanceCm();
       const threshold = Number(document.getElementById('thresholdCm').value) || 2.5;
-      const isAlert = distCm > threshold;
+      const isAlert = Math.abs(distCm) > threshold;
 
       document.getElementById('earXText').textContent = Math.round(state.ear.x);
       document.getElementById('shoulderXText').textContent = Math.round(state.shoulder.x);
-      document.getElementById('distCmText').textContent = `${distCm.toFixed(1)} cm`;
+      document.getElementById('distCmText').textContent = formatSignedCm(distCm);
 
       const badge = document.getElementById('statusBadge');
       badge.textContent = isAlert
-        ? `거북목 의심 (> ${threshold.toFixed(1)} cm)`
-        : `기준 이내 (≤ ${threshold.toFixed(1)} cm)`;
+        ? `거북목 의심 (|거리| > ${threshold.toFixed(1)} cm)`
+        : `기준 이내 (|거리| ≤ ${threshold.toFixed(1)} cm)`;
       badge.className = `badge ${isAlert ? 'alert' : 'normal'}`;
     }
 
@@ -386,6 +511,7 @@
     }
 
     function render() {
+      updateSliderTrackFill();
       syncShoulderFromInput();
       const distCm = getInputDistanceCm();
       const shoulderDrawX = getShoulderDrawX();
@@ -460,12 +586,14 @@
       ctx.fill();
 
       const midX = (state.ear.x + state.shoulder.x) / 2;
+      const labelText = formatSignedCm(distCm);
+      const boxW = Math.max(84, ctx.measureText(labelText).width + 32);
       ctx.fillStyle = '#1d4ed8';
-      ctx.fillRect(midX - 42, state.ear.y - 36, 84, 26);
+      ctx.fillRect(midX - boxW / 2, state.ear.y - 36, boxW, 26);
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 14px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`${distCm.toFixed(1)} cm`, midX, state.ear.y - 18);
+      ctx.fillText(labelText, midX, state.ear.y - 18);
 
       ctx.font = '22px sans-serif';
       state.pains.forEach((p) => ctx.fillText('⚡', p.x - 10, p.y + 8));
@@ -474,13 +602,13 @@
       const evalMonth = document.getElementById('evalMonth').value || '';
       ctx.textAlign = 'left';
       ctx.fillStyle = 'rgba(255,255,255,0.92)';
-      ctx.fillRect(16, 16, 300, 56);
+      ctx.fillRect(16, 16, 310, 56);
       ctx.strokeStyle = '#cbd5e1';
-      ctx.strokeRect(16, 16, 300, 56);
+      ctx.strokeRect(16, 16, 310, 56);
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 13px sans-serif';
       ctx.fillText(`코드: ${subjectCode} | 월: ${evalMonth}`, 26, 38);
-      ctx.fillText(`전방머리거리(FHP): ${distCm.toFixed(1)} cm`, 26, 59);
+      ctx.fillText(`전방머리거리(FHP): ${labelText}`, 26, 59);
       ctx.restore();
 
       updateMetricsUI();
@@ -512,6 +640,11 @@
           state.mode = 'view';
         }
       });
+    });
+
+    document.getElementById('zeroDistanceBtn').addEventListener('click', () => {
+      distanceSlider.value = '0';
+      render();
     });
 
     document.getElementById('resetBgBtn').addEventListener('click', () => {
@@ -548,7 +681,7 @@
       reader.readAsDataURL(file);
     });
 
-    ['distanceCmInput', 'pxPerCm', 'thresholdCm', 'subjectCode', 'evalMonth'].forEach((id) => {
+    ['distanceCmSlider', 'pxPerCm', 'thresholdCm', 'subjectCode', 'evalMonth'].forEach((id) => {
       document.getElementById(id).addEventListener('input', render);
     });
 
@@ -571,7 +704,7 @@
         row.className = 'rec-item';
 
         const info = document.createElement('span');
-        info.innerHTML = `<strong>${rec.subject_code}</strong> · ${rec.eval_month} · ${rec.distance_cm.toFixed(1)} cm`;
+        info.innerHTML = `<strong>${rec.subject_code}</strong> · ${rec.eval_month} · ${formatSignedCm(Number(rec.distance_cm) || 0)}`;
 
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
