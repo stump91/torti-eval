@@ -425,8 +425,8 @@
             <input id="subjectCode" placeholder="예: BSJ-26-001" />
           </div>
           <div>
-            <label for="evalMonth">평가 월</label>
-            <input id="evalMonth" type="month" value="2026-12" />
+            <label for="evalMonth">평가 일자</label>
+            <input id="evalMonth" type="date" value="2026-12-25" />
           </div>
         </div>
 
@@ -876,7 +876,7 @@
       targetCtx.strokeRect(16, 16, 310, 56);
       targetCtx.fillStyle = '#0f172a';
       targetCtx.font = 'bold 13px sans-serif';
-      targetCtx.fillText(`코드: ${subjectCode} | 월: ${evalMonth}`, 26, 38);
+      targetCtx.fillText(`코드: ${subjectCode} | 일자: ${evalMonth}`, 26, 38);
       targetCtx.fillText(`전방머리거리(FHP): ${labelText}`, 26, 59);
       targetCtx.restore();
     }
@@ -988,7 +988,7 @@
       selB.innerHTML = optionsHtml;
 
       const defaultA = records.length > 1 ? records[records.length - 2].id : records[0].id;
-      const defaultB = records[records.length - 1].id;
+      const defaultB = records.length - 1 >= 0 ? records[records.length - 1].id : records[0].id;
 
       selA.value = records.some((r) => String(r.id) === prevA) ? prevA : String(defaultA);
       selB.value = records.some((r) => String(r.id) === prevB) ? prevB : String(defaultB);
@@ -1061,7 +1061,7 @@
 
     function applyRecordToEditor(rec) {
       document.getElementById('subjectCode').value = rec.subject_code === '이름 없음' ? '' : (rec.subject_code || '');
-      document.getElementById('evalMonth').value = rec.eval_month || '2026-12';
+      document.getElementById('evalMonth').value = rec.eval_month || '2026-12-25';
       if (rec.px_per_cm) document.getElementById('pxPerCm').value = rec.px_per_cm;
       if (rec.threshold_cm) document.getElementById('thresholdCm').value = rec.threshold_cm;
       distanceSlider.value = String(clampDistanceCm(rec.distance_cm));
