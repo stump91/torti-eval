@@ -66,6 +66,7 @@
       color: var(--text);
     }
     button { cursor: pointer; font-weight: 600; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
     button.warn { background: #fef2f2; color: var(--danger); border-color: #fecaca; }
     .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
@@ -225,6 +226,11 @@
       background: var(--save);
       color: #fff;
       border-color: var(--save);
+    }
+    .btn-save-img {
+      background: #3b82f6;
+      color: #fff;
+      border-color: #3b82f6;
     }
     .btn-dark-ghost {
       background: #27384d;
@@ -459,11 +465,6 @@
           </div>
         </div>
 
-        <div>
-          <label for="bgUpload">측면 사진 교체 (기본: fhp_ref.jpg)</label>
-          <input id="bgUpload" type="file" accept="image/*" />
-        </div>
-
         <h2>측정 결과</h2>
         <div class="hint">
           귀 기준 X (고정): <strong id="earXText">-</strong> ·
@@ -475,7 +476,7 @@
 
         <div class="btns">
           <button class="primary" id="saveRecordBtn" type="button">기록 저장</button>
-          <button id="exportImgBtn" type="button">이미지로 저장</button>
+          <button id="exportImgBtn" type="button">이미지 저장</button>
           <button id="exportJsonBtn" type="button">JSON 백업</button>
           <button id="importJsonBtn" type="button">JSON 복원</button>
         </div>
@@ -506,6 +507,7 @@
         </div>
         <div class="history-actions">
           <button id="saveRecordHeaderBtn" class="btn-save-now" type="button">+ 현재 기록 저장</button>
+          <button id="saveImageBtn" class="btn-save-img" type="button">이미지 저장</button>
           <button id="exportJsonHeaderBtn" class="btn-dark-ghost" type="button">전체 백업(JSON)</button>
           <button id="importJsonHeaderBtn" class="btn-dark-ghost" type="button">백업 불러오기</button>
         </div>
@@ -560,7 +562,6 @@
     const DIST_MIN = -3;
     const DIST_MAX = 7;
 
-    // 귀구멍 연골부 고정축 (365 -> 385으로 뒤쪽 이동, 기존 432보다는 앞쪽)
     const FIXED_EAR = { x: 385, y: 180 };
     const HEAD_DRAW_SCALE_H = 620;
     const HEAD_DRAW_OFFSET_X = -15;
@@ -585,11 +586,9 @@
       ear: { ...FIXED_EAR },
       shoulder: { x: FIXED_EAR.x, y: SHOULDER_DRAW_Y + SHOULDER_MARKER_OFFSET_Y },
       pains: [],
-      bgImg: null,
       defaultBgImg: null,
       shoulderImg: null,
       shoulderDrawSource: null,
-      isCustomBg: false,
       ref1Loaded: false,
       ref2Loaded: false,
       isComparing: false
@@ -612,7 +611,6 @@
     }
 
     function updateBgStatusLabel() {
-      if (state.isCustomBg) return;
       if (state.ref1Loaded && state.ref2Loaded) {
         setBgStatus(`${REF_IMAGE_NAME} + ${REF_IMAGE_2_NAME}`);
       } else if (state.ref1Loaded) {
@@ -671,7 +669,6 @@
         REF_IMAGE_NAME,
         (img) => {
           state.defaultBgImg = img;
-          state.bgImg = img;
           state.ref1Loaded = true;
           updateBgStatusLabel();
           render();
@@ -679,7 +676,6 @@
         },
         () => {
           state.defaultBgImg = null;
-          state.bgImg = null;
           state.ref1Loaded = false;
           updateBgStatusLabel();
           render();
@@ -791,9 +787,8 @@
       const pains = Array.isArray(opts.pains) ? opts.pains : [];
       const subjectCode = opts.subjectCode || '이름 없음';
       const evalMonth = opts.evalMonth || '';
-      const useCustomBg = Boolean(opts.useCustomBg && state.bgImg);
 
-      const headImg = useCustomBg ? state.bgImg : state.defaultBgImg;
+      const headImg = state.defaultBgImg;
       const earPt = { ...FIXED_EAR };
       const shoulderDrawX = computeShoulderDrawX(distCm, pxPerCm, targetW);
       const shoulderPt = {
@@ -806,26 +801,17 @@
       targetCtx.fillRect(0, 0, targetW, targetH);
 
       if (headImg && headImg.naturalWidth > 0) {
-        if (!useCustomBg) {
-          const scale = Math.min(targetW / headImg.naturalWidth, HEAD_DRAW_SCALE_H / headImg.naturalHeight);
-          const w = headImg.naturalWidth * scale;
-          const h = headImg.naturalHeight * scale;
-          const x = (targetW - w) / 2 + HEAD_DRAW_OFFSET_X;
-          const y = HEAD_DRAW_OFFSET_Y;
-          targetCtx.drawImage(headImg, x, y, w, h);
-        } else {
-          const scale = Math.min(targetW / headImg.naturalWidth, targetH / headImg.naturalHeight);
-          const w = headImg.naturalWidth * scale;
-          const h = headImg.naturalHeight * scale;
-          const x = (targetW - w) / 2;
-          const y = (targetH - h) / 2;
-          targetCtx.drawImage(headImg, x, y, w, h);
-        }
+        const scale = Math.min(targetW / headImg.naturalWidth, HEAD_DRAW_SCALE_H / headImg.naturalHeight);
+        const w = headImg.naturalWidth * scale;
+        const h = headImg.naturalHeight * scale;
+        const x = (targetW - w) / 2 + HEAD_DRAW_OFFSET_X;
+        const y = HEAD_DRAW_OFFSET_Y;
+        targetCtx.drawImage(headImg, x, y, w, h);
       } else {
         drawGuideSkeleton(targetCtx, earPt);
       }
 
-      if (!useCustomBg && state.shoulderDrawSource) {
+      if (state.shoulderDrawSource) {
         targetCtx.drawImage(
           state.shoulderDrawSource,
           shoulderDrawX,
@@ -833,7 +819,7 @@
           SHOULDER_DRAW_W,
           SHOULDER_DRAW_H
         );
-      } else if (!useCustomBg) {
+      } else {
         targetCtx.save();
         targetCtx.strokeStyle = '#94a3b8';
         targetCtx.lineWidth = 2;
@@ -903,8 +889,7 @@
         pxPerCm: getPxPerCm(),
         pains: state.pains,
         subjectCode: document.getElementById('subjectCode').value.trim() || '이름 없음',
-        evalMonth: document.getElementById('evalMonth').value || '',
-        useCustomBg: state.isCustomBg
+        evalMonth: document.getElementById('evalMonth').value || ''
       });
       updateMetricsUI();
     }
@@ -943,10 +928,7 @@
     });
 
     document.getElementById('resetBgBtn').addEventListener('click', () => {
-      document.getElementById('bgUpload').value = '';
-      state.isCustomBg = false;
-      if (state.defaultBgImg) {
-        state.bgImg = state.defaultBgImg;
+      if (state.defaultBgImg && state.shoulderImg) {
         updateBgStatusLabel();
         render();
       } else {
@@ -957,23 +939,6 @@
     document.getElementById('clearMarksBtn').addEventListener('click', () => {
       state.pains = [];
       render();
-    });
-
-    document.getElementById('bgUpload').addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          state.bgImg = img;
-          state.isCustomBg = true;
-          setBgStatus(`업로드: ${file.name}`);
-          render();
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
     });
 
     ['distanceCmSlider', 'pxPerCm', 'thresholdCm', 'subjectCode', 'evalMonth'].forEach((id) => {
@@ -1082,8 +1047,7 @@
         pxPerCm: Number(recA.px_per_cm) || getPxPerCm(),
         pains: recA.pains,
         subjectCode: recA.subject_code || '이름 없음',
-        evalMonth: recA.eval_month || '',
-        useCustomBg: false
+        evalMonth: recA.eval_month || ''
       });
 
       drawFhpScene(cmpCtxB, cmpCanvasB.width, cmpCanvasB.height, {
@@ -1091,8 +1055,7 @@
         pxPerCm: Number(recB.px_per_cm) || getPxPerCm(),
         pains: recB.pains,
         subjectCode: recB.subject_code || '이름 없음',
-        evalMonth: recB.eval_month || '',
-        useCustomBg: false
+        evalMonth: recB.eval_month || ''
       });
     }
 
@@ -1209,6 +1172,28 @@
       document.getElementById('importJsonInput').click();
     }
 
+    function exportCanvasImage(triggerBtn) {
+      const prevText = triggerBtn ? triggerBtn.textContent : '';
+      if (triggerBtn) {
+        triggerBtn.disabled = true;
+        triggerBtn.textContent = '저장 중...';
+      }
+      try {
+        render();
+        const subjectCode = document.getElementById('subjectCode').value.trim() || 'eval';
+        const evalMonth = document.getElementById('evalMonth').value || 'now';
+        const link = document.createElement('a');
+        link.download = `torti-eval_${subjectCode}_${evalMonth}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      } finally {
+        if (triggerBtn) {
+          triggerBtn.disabled = false;
+          triggerBtn.textContent = prevText;
+        }
+      }
+    }
+
     document.getElementById('saveRecordBtn').addEventListener('click', saveCurrentRecord);
     document.getElementById('saveRecordHeaderBtn').addEventListener('click', saveCurrentRecord);
     document.getElementById('exportJsonBtn').addEventListener('click', exportRecordsJson);
@@ -1217,13 +1202,8 @@
     document.getElementById('importJsonHeaderBtn').addEventListener('click', triggerImportJson);
     document.getElementById('compareBtn').addEventListener('click', renderComparison);
 
-    document.getElementById('exportImgBtn').addEventListener('click', () => {
-      const link = document.createElement('a');
-      const subjectCode = document.getElementById('subjectCode').value.trim() || '이름 없음';
-      link.download = `torti-eval_${subjectCode}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-    });
+    document.getElementById('exportImgBtn').addEventListener('click', (e) => exportCanvasImage(e.currentTarget));
+    document.getElementById('saveImageBtn').addEventListener('click', (e) => exportCanvasImage(e.currentTarget));
 
     document.getElementById('importJsonInput').addEventListener('change', (e) => {
       const file = e.target.files?.[0];
